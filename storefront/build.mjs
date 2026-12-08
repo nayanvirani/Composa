@@ -4,7 +4,7 @@
 //   composa.css    styles
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
-import { readFileSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -31,6 +31,11 @@ await build({
   alias: { '@engine': path.resolve(root, '../engine/js/src/index.js'), react: 'preact/compat' },
 });
 await build({ ...common, entryPoints: [path.join(root, 'src/ui/composa.css')], outfile: path.join(out, 'composa.css') });
+
+// The merchant app previews configurators with the same bundle, served from the app itself.
+const publicDir = path.resolve(root, '../public/storefront');
+mkdirSync(publicDir, { recursive: true });
+for (const file of ['composa-ui.js', 'composa.css']) copyFileSync(path.join(out, file), path.join(publicDir, file));
 
 const budgets = { 'composa.js': { raw: 10 * 1024 }, 'composa-ui.js': { gzip: 60 * 1024 }, 'composa.css': { gzip: 12 * 1024 } };
 let failed = false;

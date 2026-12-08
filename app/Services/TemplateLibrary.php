@@ -33,6 +33,8 @@ class TemplateLibrary
                     'featured' => $t->featured,
                     'version' => $t->currentVersion?->version,
                     'steps' => array_map(fn ($s) => $s['title'] ?? $s['key'], $definition['steps'] ?? []),
+                    'layout' => $definition['presentation']['layout'] ?? 'split',
+                    'definition' => StorefrontPublisher::publicDefinition($definition),
                     'stats' => $stats,
                     'fits' => $violations === [],
                     'violations' => $violations,

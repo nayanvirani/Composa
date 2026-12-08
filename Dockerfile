@@ -41,6 +41,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY --from=vendor /app/vendor ./vendor
 COPY . .
 COPY --from=assets /app/public/build ./public/build
+COPY --from=assets /app/public/storefront ./public/storefront
 COPY --from=assets /app/extensions/composa-theme/assets ./extensions/composa-theme/assets
 
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \

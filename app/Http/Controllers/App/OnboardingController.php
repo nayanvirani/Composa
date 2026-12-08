@@ -31,7 +31,7 @@ class OnboardingController extends Controller
 
     public function template(TemplateLibrary $templates): Response
     {
-        return Inertia::render('Onboarding/PickTemplate', ['templates' => $templates->forShop($this->shop())]);
+        return Inertia::render('Onboarding/PickTemplate', ['templates' => $templates->forShop($this->shop()), 'currency' => $this->shop()->currency]);
     }
 
     public function embed(ThemeStatus $theme): Response

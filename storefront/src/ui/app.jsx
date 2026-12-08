@@ -51,6 +51,10 @@ export function Configurator({ opts, onClose }) {
   const [quantity, setQuantity] = useState(opts.quantity || 1);
   const [panel, setPanel] = useState(null); // 'save' | 'quote' | null
   const features = config.features || {};
+  // split (preview beside steps), wizard (preview on top, one step at a time), single (all steps
+  // on one page), compact (no preview). Set in the Display tab; templates suggest one.
+  const layout = display.layout || definition.presentation?.layout || 'split';
+  const single = layout === 'single';
   const checkout = features.quotes ? display.checkout_mode || 'cart' : 'cart';
   const [index, setIndex] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
@@ -75,6 +79,7 @@ export function Configurator({ opts, onClose }) {
   const withReview = stepsCfg.review !== false;
   const total = steps.length + (withReview ? 1 : 0);
   const current = index < steps.length ? steps[index] : null;
+  const onLast = single || index >= total - 1;
   const errorsFor = (prefix) => result.errors.filter((e) => e.field && (e.field === prefix || e.field.startsWith(prefix + '.')));
   const errorText = (key) => {
     const e = result.errors.find((x) => x.field === key);
@@ -82,10 +87,11 @@ export function Configurator({ opts, onClose }) {
   };
 
   useEffect(() => {
+    if (opts.preview) return undefined; // the merchant app's preview records nothing
     track.current = tracker(settings, config.id);
     track.current.track('open', null, null, { mode: opts.mount ? 'page' : 'popup' });
     if (opts.loadStartedAt) track.current.track('load_ms', null, Math.round(performance.now() - opts.loadStartedAt));
-    return () => track.current.flush();
+    return () => track.current?.flush();
   }, []);
 
   useEffect(() => {
@@ -151,6 +157,7 @@ export function Configurator({ opts, onClose }) {
       if (first >= 0) setIndex(first);
       return;
     }
+    if (opts.preview) return setFailure(t('ui.preview_note'));
     setBusy(true);
     setFailure(null);
     try {
@@ -212,6 +219,20 @@ export function Configurator({ opts, onClose }) {
   const price = result.price;
   const label = (key, fb) => t(key, fb);
 
+  const renderStep = (step, number) => (
+    <section class="cmp-step" key={step.key} aria-labelledby={'cmp-step-' + step.key}>
+      <h3 id={'cmp-step-' + step.key}>{number ? <span class="cmp-step-no">{number}</span> : null}{t('step.' + step.key + '.title', step.title)}</h3>
+      {step.description ? <p class="cmp-help">{t('step.' + step.key + '.description', step.description)}</p> : null}
+      {step.repeatable ? (
+        <Repeatable step={step} items={answers[step.key] || []} setItem={setItem} setAnswers={setAnswers} t={t} money={money} priceOf={priceOf} settings={settings} result={result} showErrors={showErrors} />
+      ) : (
+        (step.fields || []).filter((f) => result.fields[f.key]?.visible !== false).map((f) => (
+          <Field key={f.key} field={f} state={result.fields[f.key]} value={result.answers[f.key]} onChange={(v) => set(f.key, v)} t={t} money={money} priceOf={priceOf} error={errorText(f.key)} settings={settings} />
+        ))
+      )}
+    </section>
+  );
+
   const designPayload = () => ({
     configurator_id: config.id,
     answers: result.answers,
@@ -235,17 +256,19 @@ export function Configurator({ opts, onClose }) {
     </div>
   ) : (
     <div class="cmp-body">
-      <div class="cmp-visual">
-        <Preview layers={result.layers} fallback={fallbackImage} />
-      </div>
+      {layout !== 'compact' ? (
+        <div class="cmp-visual">
+          <Preview layers={result.layers} fallback={fallbackImage} />
+        </div>
+      ) : null}
       <div class="cmp-form">
-        {stepsCfg.progress !== false ? (
+        {stepsCfg.progress !== false && !single ? (
           <div class="cmp-progress">
             <span>{t('ui.step_of', null, { n: Math.min(index + 1, total), total })}</span>
             <div class="cmp-bar"><i style={{ width: ((index + 1) / total) * 100 + '%' }} /></div>
           </div>
         ) : null}
-        {stepsCfg.chips !== false ? (
+        {stepsCfg.chips !== false && !single ? (
           <ol class="cmp-chips">
             {steps.map((s, i) => (
               <li key={s.key}><button type="button" class={i === index ? 'is-on' : i < index ? 'is-done' : ''} onClick={() => i <= index && setIndex(i)} aria-current={i === index ? 'step' : undefined}>{t('step.' + s.key + '.title', s.title)}</button></li>
@@ -254,23 +277,11 @@ export function Configurator({ opts, onClose }) {
           </ol>
         ) : null}
 
-        {current ? (
-          <section class="cmp-step" aria-labelledby={'cmp-step-' + current.key}>
-            <h3 id={'cmp-step-' + current.key}>{t('step.' + current.key + '.title', current.title)}</h3>
-            {current.description ? <p class="cmp-help">{t('step.' + current.key + '.description', current.description)}</p> : null}
-            {current.repeatable ? (
-              <Repeatable step={current} items={answers[current.key] || []} setItem={setItem} setAnswers={setAnswers} t={t} money={money} priceOf={priceOf} settings={settings} result={result} showErrors={showErrors} />
-            ) : (
-              (current.fields || []).filter((f) => result.fields[f.key]?.visible !== false).map((f) => (
-                <Field key={f.key} field={f} state={result.fields[f.key]} value={result.answers[f.key]} onChange={(v) => set(f.key, v)} t={t} money={money} priceOf={priceOf} error={errorText(f.key)} settings={settings} />
-              ))
-            )}
-          </section>
-        ) : (
+        {single ? steps.map((st, i) => renderStep(st, i + 1)) : current ? renderStep(current) : (
           <Review steps={steps} result={result} t={t} goTo={setIndex} quantity={quantity} setQuantity={setQuantity} />
         )}
 
-        {stepsCfg.breakdown !== false && !current ? (
+        {stepsCfg.breakdown !== false && (single || !current) ? (
           <details class="cmp-breakdown" open>
             <summary>{label('ui.price_breakdown')}</summary>
             <dl>
@@ -290,7 +301,7 @@ export function Configurator({ opts, onClose }) {
   );
 
   return (
-    <div class={'cmp-root' + (opts.mount ? ' is-page' : ' is-modal cmp-' + (display.popup_style || 'modal'))} role={opts.mount ? undefined : 'dialog'} aria-modal={opts.mount ? undefined : 'true'} aria-label={config.name}>
+    <div class={'cmp-root cmp-layout-' + layout + (opts.mount ? ' is-page' : ' is-modal cmp-' + (display.popup_style || 'modal'))} role={opts.mount ? undefined : 'dialog'} aria-modal={opts.mount ? undefined : 'true'} aria-label={config.name}>
       {!opts.mount ? <div class="cmp-scrim" onClick={onClose} /> : null}
       <div class="cmp-panel">
         <header class="cmp-head">
@@ -305,14 +316,14 @@ export function Configurator({ opts, onClose }) {
               <strong aria-live="polite">{money(price.total_cents)}</strong>
             </div>
             <div class="cmp-actions">
-              {features.save && !panel ? <button type="button" class="cmp-btn is-ghost" onClick={() => setPanel('save')}>{label('ui.save')}</button> : null}
+              {features.save && !panel ? <button type="button" class="cmp-btn is-ghost" onClick={() => (opts.preview ? setFailure(t('ui.preview_note')) : setPanel('save'))}>{label('ui.save')}</button> : null}
               {panel ? <button type="button" class="cmp-btn is-ghost" onClick={() => setPanel(null)}>{label('ui.back')}</button> : null}
-              {!panel && index > 0 ? <button type="button" class="cmp-btn is-ghost" onClick={() => setIndex(index - 1)}>{label('ui.back')}</button> : null}
-              {panel ? null : index < total - 1 ? (
+              {!panel && !single && index > 0 ? <button type="button" class="cmp-btn is-ghost" onClick={() => setIndex(index - 1)}>{label('ui.back')}</button> : null}
+              {panel ? null : !onLast ? (
                 <button type="button" class="cmp-btn" onClick={next}>{label('ui.next')}</button>
               ) : (
                 <>
-                  {checkout !== 'cart' ? <button type="button" class={'cmp-btn' + (checkout === 'both' ? ' is-ghost' : '')} onClick={() => (result.valid ? setPanel('quote') : addToCart())}>{label('ui.request_quote')}</button> : null}
+                  {checkout !== 'cart' ? <button type="button" class={'cmp-btn' + (checkout === 'both' ? ' is-ghost' : '')} onClick={() => (opts.preview ? setFailure(t('ui.preview_note')) : result.valid ? setPanel('quote') : addToCart())}>{label('ui.request_quote')}</button> : null}
                   {checkout !== 'quote' ? <button type="button" class="cmp-btn" onClick={addToCart} disabled={busy} aria-busy={busy}>{opts.replaceLineKey ? label('ui.update_cart') : label('ui.add_to_cart')}</button> : null}
                 </>
               )}
@@ -483,4 +494,4 @@ function open(opts) {
   requestAnimationFrame(() => host.querySelector('.cmp-panel button, .cmp-panel input')?.focus());
 }
 
-window.ComposaUI = { open };
+window.ComposaUI = { open, close: (mount) => render(null, mount) };

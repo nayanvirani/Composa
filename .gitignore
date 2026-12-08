@@ -36,3 +36,4 @@ Thumbs.db
 /extensions/*/generated
 /storefront/node_modules
 /engine/js/node_modules
+/public/storefront

@@ -10,6 +10,7 @@ import DisplayTab from '@/builder/DisplayTab';
 import AssignTab from '@/builder/AssignTab';
 import PublishTab from '@/builder/PublishTab';
 import PreviewPanel from '@/builder/PreviewPanel';
+import { PreviewModal } from '@/components/StorefrontPreview';
 import { api, toast } from '@/lib/api';
 import { relative } from '@/lib/format';
 
@@ -97,6 +98,7 @@ export default function Builder(props) {
 
     const sharedProps = { configurator: meta, definition, update, limits, features, product, currency: shop.currency };
     const wide = ['assign', 'publish', 'variants', 'display'].includes(tabId);
+    const [storefront, setStorefront] = useState(false);
 
     return (
         <Page
@@ -107,10 +109,13 @@ export default function Builder(props) {
             backAction={{ content: 'Configurators', onAction: async () => { await save(); router.visit('/app/configurators'); } }}
             primaryAction={{ content: 'Review & publish', disabled: readOnly, onAction: async () => { await save(); setTab(TABS.findIndex((t) => t.id === 'publish')); } }}
             secondaryActions={[
+                { content: 'Storefront preview', onAction: () => setStorefront(true) },
                 { content: 'Translations', onAction: async () => { await save(); router.visit(`/app/translations?configurator=${initial.id}`); } },
                 meta.status === 'published' ? { content: 'Unpublish', destructive: true, onAction: async () => { await api(`configurators/${initial.id}/unpublish`, { method: 'POST' }); toast('Unpublished'); setMetaState((m) => ({ ...m, status: 'draft' })); } } : null,
             ].filter(Boolean)}
         >
+            <PreviewModal open={storefront} onClose={() => setStorefront(false)} name={meta.name} definition={definition} display={meta.display || {}} currency={shop.currency}
+                onUseLayout={readOnly ? undefined : (layout) => { setMeta({ display: { ...(meta.display || {}), layout } }); setStorefront(false); toast('Layout set to ' + layout); }} />
             <BlockStack gap="400">
                 {readOnly && <Banner tone="warning">Read-only support session — changes are not saved.</Banner>}
                 {(problems?.length > 0 || violations?.length > 0) && tabId !== 'publish' && (

@@ -39,7 +39,7 @@ const UI = {
   'ui.unavailable': 'Unavailable', 'ui.added': 'Added to your cart', 'ui.upload': 'Upload a file', 'ui.add_another': 'Add another',
   'ui.remove': 'Remove', 'ui.customize': 'Customize', 'ui.view_cart': 'View cart', 'ui.design_another': 'Design another', 'ui.close': 'Close',
   'ui.step_of': 'Step {n} of {total}', 'ui.included': 'Included', 'ui.uploading': 'Uploading…', 'ui.add': 'Add',
-  'ui.save': 'Save', 'ui.added_short': 'Added', 'ui.save_title': 'Your design link', 'ui.save_help': 'Anyone with this link sees your design and can finish it.', 'ui.copy': 'Copy', 'ui.copied': 'Copied',
+  'ui.save': 'Save', 'ui.preview_note': 'Preview only — on your store this button works for shoppers.', 'ui.added_short': 'Added', 'ui.save_title': 'Your design link', 'ui.save_help': 'Anyone with this link sees your design and can finish it.', 'ui.copy': 'Copy', 'ui.copied': 'Copied',
   'ui.your_email': 'Your email', 'ui.email_me': 'Email me the link', 'ui.sent': 'Sent — check your inbox.', 'ui.saving': 'Saving…',
   'ui.update_cart': 'Update cart', 'ui.request_quote': 'Request a quote', 'ui.send_request': 'Send request',
   'ui.quote_help': 'We’ll reply with a quote. Configured price today: {total}.', 'ui.quote_sent': 'Quote request sent', 'ui.quote_sent_help': 'Your reference is {number}. We’ll reply by email.',

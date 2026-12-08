@@ -1,4 +1,5 @@
-import { BlockStack, Button, Card, Checkbox, FormLayout, InlineGrid, InlineStack, RadioButton, Select, Text, TextField, Thumbnail } from '@shopify/polaris';
+import { LAYOUTS } from '@/components/StorefrontPreview';
+import { BlockStack, Button, Card, Checkbox, ChoiceList, FormLayout, InlineGrid, InlineStack, RadioButton, Select, Text, TextField, Thumbnail } from '@shopify/polaris';
 import { api, toast } from '@/lib/api';
 import { money } from '@/lib/format';
 
@@ -38,6 +39,13 @@ export default function DisplayTab({ meta, setMeta, product, setProduct, currenc
                     <BlockStack gap="300">
                         <Text as="h3" variant="headingSm">General</Text>
                         <TextField label="Name (internal)" value={meta.name} onChange={(v) => setMeta({ name: v })} autoComplete="off" />
+                        <ChoiceList
+                            title="Layout"
+                            choices={LAYOUTS.map((l) => ({ label: l.label, value: l.value, helpText: l.help }))}
+                            selected={[display.layout || 'split']}
+                            onChange={([v]) => setDisplay('layout', v)}
+                        />
+                        <Text variant="bodySm" tone="subdued">See each layout with your steps: Storefront preview, at the top of the page.</Text>
                         <RadioButton label="Popup / drawer (full-screen sheet on mobile)" checked={meta.display_mode === 'popup'} onChange={() => setMeta({ display_mode: 'popup' })} />
                         {meta.display_mode === 'popup' && (
                             <Select label="Popup style on desktop" value={display.popup_style || 'modal'} onChange={(v) => setDisplay('popup_style', v)} options={[{ label: 'Centred window', value: 'modal' }, { label: 'Side drawer', value: 'drawer' }]} />

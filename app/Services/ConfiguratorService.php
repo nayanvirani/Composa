@@ -53,7 +53,7 @@ class ConfiguratorService
                 'base_variant_id' => $data['base_variant_id'] ?? null,
                 'base_product_title' => $data['base_product_title'] ?? null,
                 'base_product_image' => $data['base_product_image'] ?? null,
-                'display' => self::defaultDisplay(),
+                'display' => ['layout' => $definition['presentation']['layout'] ?? 'split'] + self::defaultDisplay(),
             ]);
             $version = $configurator->versions()->create(['version' => 1, 'status' => 'draft', 'definition' => $definition]);
             $configurator->forceFill(['draft_version_id' => $version->id])->save();

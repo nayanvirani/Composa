@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, ChoiceList, FormLayout, InlineGrid, InlineStack, Page, RadioButton, Select, Text, TextField, Thumbnail } from '@shopify/polaris';
 import { api, toast } from '@/lib/api';
 import { money } from '@/lib/format';
+import { PreviewModal } from '@/components/StorefrontPreview';
 
 /**
  * New configurator: name and display, base product (the real product that goes into the cart —
@@ -58,6 +59,7 @@ export default function Create({ templates, existing, preselect }) {
     };
 
     const tpl = templates.find((t) => t.key === template);
+    const [previewing, setPreviewing] = useState(false);
 
     return (
         <Page title="New configurator" backAction={{ url: '/app/configurators' }} primaryAction={{ content: 'Create & open builder', onAction: create, loading: busy }}>
@@ -115,6 +117,8 @@ export default function Create({ templates, existing, preselect }) {
                                     <Select label="Template" labelHidden value={template} onChange={setTemplate} options={templates.map((t) => ({ label: t.name + ' — ' + t.category, value: t.key }))} />
                                     {tpl && <Text variant="bodySm" tone="subdued">{tpl.description}</Text>}
                                     {tpl && !tpl.fits && <Badge tone="attention">{tpl.needs_plan ? 'Needs ' + tpl.needs_plan : 'Above your plan'}</Badge>}
+                                    {tpl && tpl.key !== 'blank' && <InlineStack><Button onClick={() => setPreviewing(true)}>Preview how it looks</Button></InlineStack>}
+                                    {tpl && <PreviewModal open={previewing} onClose={() => setPreviewing(false)} name={tpl.name} definition={tpl.definition} display={{ layout: tpl.layout }} />}
                                 </BlockStack>
                             )}
                             <RadioButton label="Copy an existing configurator" disabled={!existing.length} checked={start === 'copy'} onChange={() => setStart('copy')} />
