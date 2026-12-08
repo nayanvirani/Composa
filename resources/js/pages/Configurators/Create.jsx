@@ -118,7 +118,7 @@ export default function Create({ templates, existing, preselect }) {
                                     {tpl && <Text variant="bodySm" tone="subdued">{tpl.description}</Text>}
                                     {tpl && !tpl.fits && <Badge tone="attention">{tpl.needs_plan ? 'Needs ' + tpl.needs_plan : 'Above your plan'}</Badge>}
                                     {tpl && tpl.key !== 'blank' && <InlineStack><Button onClick={() => setPreviewing(true)}>Preview how it looks</Button></InlineStack>}
-                                    {tpl && <PreviewModal open={previewing} onClose={() => setPreviewing(false)} name={tpl.name} definition={tpl.definition} display={{ layout: tpl.layout }} />}
+                                    {tpl && <PreviewModal open={previewing} onClose={() => setPreviewing(false)} name={tpl.name} definition={tpl.definition} display={{ layout: tpl.layout, appearance: { style: tpl.style } }} />}
                                 </BlockStack>
                             )}
                             <RadioButton label="Copy an existing configurator" disabled={!existing.length} checked={start === 'copy'} onChange={() => setStart('copy')} />

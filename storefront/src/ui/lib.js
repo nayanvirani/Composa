@@ -44,6 +44,7 @@ const UI = {
   'ui.update_cart': 'Update cart', 'ui.request_quote': 'Request a quote', 'ui.send_request': 'Send request',
   'ui.quote_help': 'We’ll reply with a quote. Configured price today: {total}.', 'ui.quote_sent': 'Quote request sent', 'ui.quote_sent_help': 'Your reference is {number}. We’ll reply by email.',
   'ui.q_name': 'Name', 'ui.q_email': 'Email', 'ui.q_company': 'Company', 'ui.q_phone': 'Phone', 'ui.q_message': 'Notes for the team',
+  'ui.your_design': 'Your design', 'ui.steps': 'Steps', 'ui.continue': 'Continue', 'ui.done': 'Done',
 };
 
 export const ERRORS = {

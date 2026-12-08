@@ -1,5 +1,5 @@
-import { LAYOUTS } from '@/components/StorefrontPreview';
-import { BlockStack, Button, Card, Checkbox, ChoiceList, FormLayout, InlineGrid, InlineStack, RadioButton, Select, Text, TextField, Thumbnail } from '@shopify/polaris';
+import { LayoutPicker, StylePicker } from '@/components/StorefrontPreview';
+import { BlockStack, Button, Card, Checkbox, FormLayout, InlineGrid, InlineStack, RadioButton, Select, Text, TextField, Thumbnail } from '@shopify/polaris';
 import { api, toast } from '@/lib/api';
 import { money } from '@/lib/format';
 
@@ -39,13 +39,16 @@ export default function DisplayTab({ meta, setMeta, product, setProduct, currenc
                     <BlockStack gap="300">
                         <Text as="h3" variant="headingSm">General</Text>
                         <TextField label="Name (internal)" value={meta.name} onChange={(v) => setMeta({ name: v })} autoComplete="off" />
-                        <ChoiceList
-                            title="Layout"
-                            choices={LAYOUTS.map((l) => ({ label: l.label, value: l.value, helpText: l.help }))}
-                            selected={[display.layout || 'split']}
-                            onChange={([v]) => setDisplay('layout', v)}
-                        />
-                        <Text variant="bodySm" tone="subdued">See each layout with your steps: Storefront preview, at the top of the page.</Text>
+                        <Text as="p" variant="bodyMd" fontWeight="semibold">Layout</Text>
+                        <LayoutPicker value={display.layout || 'split'} onChange={(v) => setDisplay('layout', v)} />
+                        <Text as="p" variant="bodyMd" fontWeight="semibold">Style</Text>
+                        <StylePicker value={display.appearance?.style || 'theme'} onChange={(v) => setDisplay('appearance.style', v)} />
+                        <FormLayout.Group>
+                            <TextField label="Accent colour (optional)" value={display.appearance?.accent || ''} onChange={(v) => setDisplay('appearance.accent', v)} placeholder="#1C1917" autoComplete="off" helpText="Leave empty to use the style’s or theme’s colour."
+                                prefix={/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(display.appearance?.accent || '') ? <span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 4, background: display.appearance.accent, border: '1px solid rgba(0,0,0,.2)' }} /> : null} />
+                            <TextField label="Corner radius (optional)" type="number" min={0} max={32} suffix="px" value={display.appearance?.radius === undefined || display.appearance?.radius === null ? '' : String(display.appearance.radius)} onChange={(v) => setDisplay('appearance.radius', v === '' ? '' : Number(v))} autoComplete="off" />
+                        </FormLayout.Group>
+                        <Text variant="bodySm" tone="subdued">Compare every layout and style with your steps: Storefront preview, at the top of the page.</Text>
                         <RadioButton label="Popup / drawer (full-screen sheet on mobile)" checked={meta.display_mode === 'popup'} onChange={() => setMeta({ display_mode: 'popup' })} />
                         {meta.display_mode === 'popup' && (
                             <Select label="Popup style on desktop" value={display.popup_style || 'modal'} onChange={(v) => setDisplay('popup_style', v)} options={[{ label: 'Centred window', value: 'modal' }, { label: 'Side drawer', value: 'drawer' }]} />
@@ -107,13 +110,6 @@ export default function DisplayTab({ meta, setMeta, product, setProduct, currenc
                             options={[{ label: 'Add to cart', value: 'cart' }, { label: 'Request a quote (B2B, made to order)', value: 'quote' }, { label: 'Both: add to cart or request a quote', value: 'both' }]}
                             helpText={features.quotes ? 'Quote requests arrive in Composa → Quotes, where you can send a draft order.' : 'Quote requests are part of the Pro plan.'}
                         />
-                        <Checkbox label="Inherit fonts, colours and radius from the theme" checked={display.appearance?.inherit_theme !== false} onChange={(v) => setDisplay('appearance.inherit_theme', v)} />
-                        {display.appearance?.inherit_theme === false && (
-                            <FormLayout.Group>
-                                <TextField label="Accent colour" value={display.appearance?.accent || ''} onChange={(v) => setDisplay('appearance.accent', v)} placeholder="#1C1917" autoComplete="off" />
-                                <TextField label="Corner radius (px)" type="number" value={String(display.appearance?.radius ?? 8)} onChange={(v) => setDisplay('appearance.radius', Number(v))} autoComplete="off" />
-                            </FormLayout.Group>
-                        )}
                     </BlockStack>
                 </Card>
             </BlockStack>

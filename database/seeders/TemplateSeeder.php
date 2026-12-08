@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 class TemplateSeeder extends Seeder
 {
     /** Changelog texts of versions this seeder writes; any other version means staff edited the template. */
-    private const SEEDED = ['Initial release', 'Starter update: layout preset and option pictures'];
+    private const SEEDED = ['Initial release', 'Starter update: layout preset and option pictures', 'Starter update: new layouts and styles'];
 
     private static function canonical(array $definition): string
     {
@@ -29,7 +29,7 @@ class TemplateSeeder extends Seeder
             if ($template->category !== $t['category'] && ! array_key_exists($template->category, TemplateResource::CATEGORIES)) {
                 $template->forceFill(['category' => $t['category']])->save();
             }
-            $definition = $t['definition'] + ['presentation' => ['layout' => $t['layout'] ?? 'split']];
+            $definition = $t['definition'] + ['presentation' => ['layout' => $t['layout'] ?? 'split', 'style' => $t['style'] ?? 'theme']];
             if (! $template->current_version_id) {
                 $version = $template->versions()->create(['version' => 1, 'definition' => $definition, 'changelog' => self::SEEDED[0], 'rollout' => 'all', 'published_at' => now()]);
                 $template->forceFill(['current_version_id' => $version->id])->save();
@@ -44,7 +44,7 @@ class TemplateSeeder extends Seeder
                 $version = $template->versions()->create([
                     'version' => (int) $template->versions()->max('version') + 1,
                     'definition' => $definition,
-                    'changelog' => self::SEEDED[1],
+                    'changelog' => self::SEEDED[array_key_last(self::SEEDED)],
                     'rollout' => 'all',
                     'published_at' => now(),
                 ]);

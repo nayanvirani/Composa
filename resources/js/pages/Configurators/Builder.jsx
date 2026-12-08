@@ -115,7 +115,7 @@ export default function Builder(props) {
             ].filter(Boolean)}
         >
             <PreviewModal open={storefront} onClose={() => setStorefront(false)} name={meta.name} definition={definition} display={meta.display || {}} currency={shop.currency}
-                onUseLayout={readOnly ? undefined : (layout) => { setMeta({ display: { ...(meta.display || {}), layout } }); setStorefront(false); toast('Layout set to ' + layout); }} />
+                onUseLayout={readOnly ? undefined : (layout, style) => { setMeta({ display: { ...(meta.display || {}), layout, appearance: { ...(meta.display?.appearance || {}), style } } }); setStorefront(false); toast('Layout and style updated'); }} />
             <BlockStack gap="400">
                 {readOnly && <Banner tone="warning">Read-only support session — changes are not saved.</Banner>}
                 {(problems?.length > 0 || violations?.length > 0) && tabId !== 'publish' && (

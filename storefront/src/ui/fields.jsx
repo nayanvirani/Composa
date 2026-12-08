@@ -85,7 +85,10 @@ function Choice({ field, state, value, onChange, t, money, priceOf, label }) {
     );
   }
 
+  const chosenName = layout === 'swatches' && !multi ? opts.find((o) => selected(o)) : null;
   return (
+    <>
+    {chosenName ? <span class="cmp-swatch-name">{t('option.' + field.key + '.' + chosenName.value + '.label', chosenName.label ?? String(chosenName.value))}{priceOf(field, chosenName) ? ' · ' + priceOf(field, chosenName) : ''}</span> : null}
     <div class={'cmp-choices cmp-' + layout} role={multi ? 'group' : 'radiogroup'} aria-labelledby={'cmp-' + field.key + '-label'}>
       {opts.map((o) => {
         const dis = !!state?.options?.[String(o.value)]?.disabled;
@@ -109,6 +112,7 @@ function Choice({ field, state, value, onChange, t, money, priceOf, label }) {
         );
       })}
     </div>
+    </>
   );
 }
 

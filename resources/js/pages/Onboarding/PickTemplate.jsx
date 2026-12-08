@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineGrid, InlineStack, List, Page, Text } from '@shopify/polaris';
 import SetupSteps from '@/components/SetupSteps';
-import StorefrontPreview, { LAYOUTS, PreviewModal } from '@/components/StorefrontPreview';
+import StorefrontPreview, { LAYOUTS, PreviewModal, STYLES } from '@/components/StorefrontPreview';
 import { api, toast } from '@/lib/api';
 
 /** Step 2: pick a template; it shows whether it fits the plan before installing. */
@@ -43,6 +43,7 @@ export default function PickTemplate({ templates, currency = 'USD' }) {
                                         <Text variant="bodySm" tone="subdued">{t.category} · {t.steps.length} steps</Text>
                                         <InlineStack align="space-between" blockAlign="center">
                                             <Badge>{LAYOUTS.find((l) => l.value === t.layout)?.label || 'Split'} layout</Badge>
+                                            {t.style && t.style !== 'theme' && <Badge tone="info">{STYLES.find((x) => x.value === t.style)?.label + ' style'}</Badge>}
                                             <Button size="slim" variant="plain" onClick={(e) => { e.stopPropagation(); setSelected(t.key); setPreviewing(true); }}>Preview</Button>
                                         </InlineStack>
                                     </BlockStack>
@@ -79,18 +80,18 @@ export default function PickTemplate({ templates, currency = 'USD' }) {
                             <InlineStack align="space-between" blockAlign="center">
                                 <BlockStack gap="050">
                                     <Text as="h2" variant="headingMd">How “{current.name}” looks on your store</Text>
-                                    <Text variant="bodySm" tone="subdued">The real storefront configurator in the {LAYOUTS.find((l) => l.value === current.layout)?.label.toLowerCase() || 'split'} layout. Click through the steps; prices update live. Your theme’s fonts and colours apply on the store.</Text>
+                                    <Text variant="bodySm" tone="subdued">The real storefront configurator in the {LAYOUTS.find((l) => l.value === current.layout)?.label.toLowerCase() || 'split'} layout{current.style && current.style !== 'theme' ? ' with the ' + STYLES.find((x) => x.value === current.style)?.label.toLowerCase() + ' style' : ''}. Click through the steps; prices update live. Your theme’s fonts and colours apply on the store.</Text>
                                 </BlockStack>
                                 <Button onClick={() => setPreviewing(true)}>Try other layouts</Button>
                             </InlineStack>
-                            <StorefrontPreview key={current.key} name={current.name} definition={current.definition} display={{ layout: current.layout }} currency={currency} />
+                            <StorefrontPreview key={current.key} name={current.name} definition={current.definition} display={{ layout: current.layout, appearance: { style: current.style } }} currency={currency} />
                         </BlockStack>
                     </Card>
                 )}
                 <Box paddingBlockEnd="800" />
             </BlockStack>
             {current && (
-                <PreviewModal open={previewing} onClose={() => setPreviewing(false)} name={current.name} definition={current.definition} display={{ layout: current.layout }} currency={currency}
+                <PreviewModal open={previewing} onClose={() => setPreviewing(false)} name={current.name} definition={current.definition} display={{ layout: current.layout, appearance: { style: current.style } }} currency={currency}
                     primaryAction={{ content: 'Use template', onAction: install, loading: busy }} />
             )}
         </Page>
