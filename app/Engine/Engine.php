@@ -482,7 +482,7 @@ final class Engine
                     }
                 } elseif (in_array($type, self::MULTI_TYPES, true)) {
                     $list = self::isList($value) ? $value : (self::isEmpty($value) ? null : [$value]);
-                    $value = $list === null ? null : array_values(array_filter($list, fn ($v) => self::optionUsable($fs, $v)));
+                    $value = $list === null ? null : array_values(array_filter($list, fn ($v) => self::optionUsable($fs, $v) && ! $byStock($v)));
                     if ($value === []) {
                         $value = null;
                     }
@@ -504,7 +504,7 @@ final class Engine
                             $def = null;
                         }
                         if (in_array($type, self::MULTI_TYPES, true)) {
-                            $def = array_values(array_filter(self::isList($def) ? $def : [$def], fn ($v) => self::optionUsable($fs, $v)));
+                            $def = array_values(array_filter(self::isList($def) ? $def : [$def], fn ($v) => self::optionUsable($fs, $v) && ! $byStock($v)));
                         }
                         if ($type === 'quantities') {
                             $def = self::cleanQuantities($field, $def, fn ($v) => self::optionUsable($fs, $v) && ! $byStock($v));

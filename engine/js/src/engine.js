@@ -180,7 +180,8 @@ function clean(definition, raw, state, availability) {
       if (CHOICE_TYPES.includes(kindOf(field))) {
         if (!isEmpty(value) && (!optionUsable(fs, value) || disabledByStock(value))) value = undefined;
       } else if (MULTI_TYPES.includes(kindOf(field))) {
-        value = Array.isArray(value) ? value.filter((v) => optionUsable(fs, v)) : isEmpty(value) ? undefined : [value].filter((v) => optionUsable(fs, v));
+        const keep = (v) => optionUsable(fs, v) && !disabledByStock(v);
+        value = Array.isArray(value) ? value.filter(keep) : isEmpty(value) ? undefined : [value].filter(keep);
         if (value && !value.length) value = undefined;
       } else if (kindOf(field) === 'quantities') {
         value = cleanQuantities(field, value, (v) => optionUsable(fs, v) && !disabledByStock(v));
@@ -193,7 +194,7 @@ function clean(definition, raw, state, availability) {
         }
         if (!isEmpty(def)) {
           if (CHOICE_TYPES.includes(kindOf(field)) && (!optionUsable(fs, def) || disabledByStock(def))) def = undefined;
-          if (MULTI_TYPES.includes(kindOf(field))) def = (Array.isArray(def) ? def : [def]).filter((v) => optionUsable(fs, v));
+          if (MULTI_TYPES.includes(kindOf(field))) def = (Array.isArray(def) ? def : [def]).filter((v) => optionUsable(fs, v) && !disabledByStock(v));
           if (kindOf(field) === 'quantities') def = cleanQuantities(field, def, (v) => optionUsable(fs, v) && !disabledByStock(v));
         }
         value = isEmpty(def) ? undefined : def;

@@ -11,7 +11,7 @@ const TOGGLES = [
     ['review', 'Review step before Add to cart', 'Summary with edit links and quantity'],
 ];
 
-export default function DisplayTab({ meta, setMeta, product, setProduct, currency }) {
+export default function DisplayTab({ meta, setMeta, product, setProduct, currency, features = {} }) {
     const display = meta.display || {};
     const setDisplay = (path, value) => {
         const next = structuredClone(display);
@@ -91,6 +91,14 @@ export default function DisplayTab({ meta, setMeta, product, setProduct, currenc
                     <BlockStack gap="300">
                         <Text as="h3" variant="headingSm">After Add to cart</Text>
                         <Select label="Action" value={display.after_add || 'drawer'} onChange={(v) => setDisplay('after_add', v)} options={[{ label: 'Open the theme cart drawer', value: 'drawer' }, { label: 'Go to /cart', value: 'cart' }, { label: 'Stay and show confirmation', value: 'stay' }]} />
+                        <Select
+                            label="Checkout button"
+                            value={features.quotes ? display.checkout_mode || 'cart' : 'cart'}
+                            disabled={!features.quotes}
+                            onChange={(v) => setDisplay('checkout_mode', v)}
+                            options={[{ label: 'Add to cart', value: 'cart' }, { label: 'Request a quote (B2B, made to order)', value: 'quote' }, { label: 'Both: add to cart or request a quote', value: 'both' }]}
+                            helpText={features.quotes ? 'Quote requests arrive in Composa → Quotes, where you can send a draft order.' : 'Quote requests are part of the Pro plan.'}
+                        />
                         <Checkbox label="Inherit fonts, colours and radius from the theme" checked={display.appearance?.inherit_theme !== false} onChange={(v) => setDisplay('appearance.inherit_theme', v)} />
                         {display.appearance?.inherit_theme === false && (
                             <FormLayout.Group>

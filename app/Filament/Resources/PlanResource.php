@@ -88,6 +88,9 @@ class PlanResource extends Resource
                     Toggle::make('features.uploads')->label('File uploads'),
                     Toggle::make('features.pdf')->label('Production PDF'),
                     Toggle::make('features.pdf_branding')->label('PDF with own branding'),
+                    Toggle::make('features.save_designs')->label('Save & share designs'),
+                    Toggle::make('features.edit_in_cart')->label('Edit from cart'),
+                    Toggle::make('features.quotes')->label('Quote requests (B2B)'),
                 ]),
             ]),
         ]);

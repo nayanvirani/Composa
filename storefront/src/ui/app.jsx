@@ -32,7 +32,7 @@ function displayValue(field, value, t) {
   return o ? t('option.' + field.key + '.' + o.value + '.label', o.label ?? String(o.value)) : String(value);
 }
 
-function Configurator({ opts, onClose }) {
+export function Configurator({ opts, onClose }) {
   const { config, product, settings, locale } = opts;
   const definition = config.definition || {};
   const display = config.display || {};
@@ -47,8 +47,11 @@ function Configurator({ opts, onClose }) {
     return v || null;
   }, []);
 
-  const [answers, setAnswers] = useState({});
-  const [quantity, setQuantity] = useState(1);
+  const [answers, setAnswers] = useState(opts.answers || {});
+  const [quantity, setQuantity] = useState(opts.quantity || 1);
+  const [panel, setPanel] = useState(null); // 'save' | 'quote' | null
+  const features = config.features || {};
+  const checkout = features.quotes ? display.checkout_mode || 'cart' : 'cart';
   const [index, setIndex] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,6 +95,10 @@ function Configurator({ opts, onClose }) {
       track.current?.track('step', key, index);
     }
   }, [index, current]);
+
+  useEffect(() => {
+    if (opts.answers && steps.length) setIndex(steps.length - (withReview ? 0 : 1));
+  }, []);
 
   useEffect(() => {
     if (opts.mount) return;
@@ -162,6 +169,10 @@ function Configurator({ opts, onClose }) {
         body: JSON.stringify({ items: [{ id: Number(cfg.variant_id), quantity: cfg.quantity, properties: cfg.properties }] }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).description || 'Could not add to cart.');
+      // Edit from cart: the new line replaces the one the shopper reopened.
+      if (opts.replaceLineKey) {
+        await fetch('/cart/change.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ id: opts.replaceLineKey, quantity: 0 }) }).catch(() => {});
+      }
       track.current?.flush();
       afterAdd(cfg);
     } catch (e) {
@@ -201,7 +212,19 @@ function Configurator({ opts, onClose }) {
   const price = result.price;
   const label = (key, fb) => t(key, fb);
 
-  const body = added ? (
+  const designPayload = () => ({
+    configurator_id: config.id,
+    answers: result.answers,
+    quantity,
+    product_id: product ? String(product.id) : null,
+    variant_id: result.variant_id ? numericId(result.variant_id) : startVariant ? String(startVariant.id) : null,
+  });
+
+  const body = panel === 'save' ? (
+    <SavePanel settings={settings} t={t} payload={designPayload()} onClose={() => setPanel(null)} />
+  ) : panel === 'quote' ? (
+    <QuotePanel settings={settings} t={t} payload={designPayload()} total={money(price.total_cents)} onClose={() => setPanel(null)} />
+  ) : added ? (
     <div class="cmp-done" role="status">
       <p class="cmp-done-title">{label('ui.added')}</p>
       {added.image_url ? <img src={added.image_url} alt="" /> : null}
@@ -282,17 +305,105 @@ function Configurator({ opts, onClose }) {
               <strong aria-live="polite">{money(price.total_cents)}</strong>
             </div>
             <div class="cmp-actions">
-              {index > 0 ? <button type="button" class="cmp-btn is-ghost" onClick={() => setIndex(index - 1)}>{label('ui.back')}</button> : null}
-              {index < total - 1 ? (
+              {features.save && !panel ? <button type="button" class="cmp-btn is-ghost" onClick={() => setPanel('save')}>{label('ui.save')}</button> : null}
+              {panel ? <button type="button" class="cmp-btn is-ghost" onClick={() => setPanel(null)}>{label('ui.back')}</button> : null}
+              {!panel && index > 0 ? <button type="button" class="cmp-btn is-ghost" onClick={() => setIndex(index - 1)}>{label('ui.back')}</button> : null}
+              {panel ? null : index < total - 1 ? (
                 <button type="button" class="cmp-btn" onClick={next}>{label('ui.next')}</button>
               ) : (
-                <button type="button" class="cmp-btn" onClick={addToCart} disabled={busy} aria-busy={busy}>{label('ui.add_to_cart')}</button>
+                <>
+                  {checkout !== 'cart' ? <button type="button" class={'cmp-btn' + (checkout === 'both' ? ' is-ghost' : '')} onClick={() => (result.valid ? setPanel('quote') : addToCart())}>{label('ui.request_quote')}</button> : null}
+                  {checkout !== 'quote' ? <button type="button" class="cmp-btn" onClick={addToCart} disabled={busy} aria-busy={busy}>{opts.replaceLineKey ? label('ui.update_cart') : label('ui.add_to_cart')}</button> : null}
+                </>
               )}
             </div>
           </footer>
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Save & share: creates the link on open, then copy it or email it. */
+function SavePanel({ settings, t, payload, onClose }) {
+  const [state, setState] = useState({ url: null, error: null, email: '', sent: false, copied: false });
+  useEffect(() => {
+    proxy(settings, 'designs', payload).then((r) => setState((s) => ({ ...s, url: r.url, code: r.code }))).catch((e) => setState((s) => ({ ...s, error: e.message })));
+  }, []);
+  const copy = () => navigator.clipboard?.writeText(state.url).then(() => setState((s) => ({ ...s, copied: true })));
+  const send = async (e) => {
+    e.preventDefault();
+    try {
+      await proxy(settings, 'designs/' + state.code + '/email', { email: state.email });
+      setState((s) => ({ ...s, sent: true }));
+    } catch (err) { setState((s) => ({ ...s, error: err.message })); }
+  };
+  return (
+    <div class="cmp-panel-body">
+      <p class="cmp-done-title">{t('ui.save_title')}</p>
+      <p class="cmp-help">{t('ui.save_help')}</p>
+      {state.error ? <p class="cmp-error" role="alert">{state.error}</p> : null}
+      {state.url ? (
+        <>
+          <div class="cmp-link-row">
+            <input type="text" readOnly value={state.url} aria-label={t('ui.save_title')} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" class="cmp-btn" onClick={copy}>{state.copied ? t('ui.copied') : t('ui.copy')}</button>
+          </div>
+          {state.sent ? <p class="cmp-help" role="status">{t('ui.sent')}</p> : (
+            <form class="cmp-link-row" onSubmit={send}>
+              <input type="email" required placeholder={t('ui.your_email')} value={state.email} onInput={(e) => setState((s) => ({ ...s, email: e.currentTarget.value }))} aria-label={t('ui.your_email')} />
+              <button type="submit" class="cmp-btn is-ghost">{t('ui.email_me')}</button>
+            </form>
+          )}
+        </>
+      ) : !state.error ? <p class="cmp-help">{t('ui.saving')}</p> : null}
+    </div>
+  );
+}
+
+/** Quote request: contact details, sent with the configuration and its price. */
+function QuotePanel({ settings, t, payload, total, onClose }) {
+  const [f, setF] = useState({ name: '', email: '', company: '', phone: '', message: '' });
+  const [state, setState] = useState({ busy: false, error: null, number: null });
+  const field = (k, type = 'text', required = false) => (
+    <label class="cmp-qfield">
+      <span>{t('ui.q_' + k)}{required ? ' *' : ''}</span>
+      {k === 'message'
+        ? <textarea rows={3} value={f[k]} onInput={(e) => setF({ ...f, [k]: e.currentTarget.value })} />
+        : <input type={type} required={required} value={f[k]} onInput={(e) => setF({ ...f, [k]: e.currentTarget.value })} />}
+    </label>
+  );
+  const submit = async (e) => {
+    e.preventDefault();
+    setState({ busy: true, error: null, number: null });
+    try {
+      const r = await proxy(settings, 'quotes', { ...payload, ...f, country: window.Shopify?.country });
+      setState({ busy: false, error: null, number: r.number });
+    } catch (err) { setState({ busy: false, error: err.message, number: null }); }
+  };
+  if (state.number) {
+    return (
+      <div class="cmp-done" role="status">
+        <p class="cmp-done-title">{t('ui.quote_sent')}</p>
+        <p class="cmp-help">{t('ui.quote_sent_help', null, { number: state.number })}</p>
+        <button type="button" class="cmp-btn is-ghost" onClick={onClose}>{t('ui.back')}</button>
+      </div>
+    );
+  }
+  return (
+    <form class="cmp-panel-body" onSubmit={submit}>
+      <p class="cmp-done-title">{t('ui.request_quote')}</p>
+      <p class="cmp-help">{t('ui.quote_help', null, { total })}</p>
+      <div class="cmp-qgrid">
+        {field('name', 'text', true)}
+        {field('email', 'email', true)}
+        {field('company')}
+        {field('phone', 'tel')}
+      </div>
+      {field('message')}
+      {state.error ? <p class="cmp-error" role="alert">{state.error}</p> : null}
+      <div class="cmp-actions"><button type="submit" class="cmp-btn" disabled={state.busy} aria-busy={state.busy}>{t('ui.send_request')}</button></div>
+    </form>
   );
 }
 

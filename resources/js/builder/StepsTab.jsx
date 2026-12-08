@@ -231,6 +231,7 @@ function FieldCard({ field, index, count, allKeys, limits, allowed, tables, onCh
                         <BlockStack gap="200">
                             <Text variant="bodySm" tone="subdued">Shoppers choose from the products you add below. Each one is linked to its Shopify variant, so inventory is tracked and it reaches checkout as its own line in the bundle.</Text>
                             <Checkbox label="Shoppers can choose several" checked={!!field.multiple || !!field.quantity?.enabled} disabled={!!field.quantity?.enabled} onChange={(x) => onChange({ multiple: x })} />
+                            <Checkbox label="Show variants of the same product in one tile" checked={field.group_variants !== false} onChange={(x) => onChange({ group_variants: x })} helpText="One tile per product with a dropdown for its variants (e.g. metal or size)." />
                             <Checkbox label="Shoppers choose a quantity of each product" checked={!!field.quantity?.enabled} onChange={(x) => onChange({ quantity: { ...(field.quantity || {}), enabled: x } })} helpText="Shows − / + on each product, e.g. 3 × charms or 2 × refills." />
                         </BlockStack>
                     )}

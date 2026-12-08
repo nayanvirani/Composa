@@ -189,5 +189,13 @@
     "answers": {"charm": "101"},
     "context": {"base_price_cents": 1000},
     "expect": {"valid": true, "unit_cents": 2000}
+  },
+  {
+    "id": "addon-multi-sold-out",
+    "name": "add-on products allowing several: a sold-out product is dropped and not charged",
+    "definition": {"steps": [{"key": "s1", "title": "Charms", "fields": [{"key": "charm", "type": "product_picker", "multiple": true, "options": [{"value": "101", "label": "Heart charm", "linked_variant_id": "gid://shopify/ProductVariant/101", "price_rule": {"type": "product", "snapshot_cents": 1000}}, {"value": "102", "label": "Star charm", "linked_variant_id": "gid://shopify/ProductVariant/102", "price_rule": {"type": "product", "snapshot_cents": 2000}}]}]}]},
+    "answers": {"charm": ["101", "102"]},
+    "context": {"base_price_cents": 1000, "linked": {"gid://shopify/ProductVariant/102": {"price_cents": 2000, "available": false}}},
+    "expect": {"valid": true, "unit_cents": 2000, "answers": {"charm": ["101"]}, "disabled_options": {"charm": ["102"]}}
   }
 ]

@@ -1037,6 +1037,61 @@
     },
     "layers": []
   },
+  "commerce.json :: add-on products allowing several: a sold-out product is dropped and not charged": {
+    "answers": {
+      "charm": [
+        "101"
+      ]
+    },
+    "visible_steps": [
+      "s1"
+    ],
+    "fields": {
+      "charm": {
+        "visible": true,
+        "required": false,
+        "options": {
+          "101": {
+            "visible": true,
+            "disabled": false
+          },
+          "102": {
+            "visible": true,
+            "disabled": true
+          }
+        }
+      }
+    },
+    "errors": [],
+    "valid": true,
+    "variant_id": null,
+    "price": {
+      "base_cents": 1000,
+      "options_cents": 1000,
+      "markup_percent": 0,
+      "formula_cents": 0,
+      "unit_cents": 2000,
+      "total_cents": 2000,
+      "lines": [
+        {
+          "label": "Base",
+          "cents": 1000
+        },
+        {
+          "label": "charm · Heart charm",
+          "cents": 1000
+        }
+      ],
+      "components": [
+        {
+          "variant_id": "gid://shopify/ProductVariant/101",
+          "cents": 1000,
+          "quantity": 1
+        }
+      ]
+    },
+    "layers": []
+  },
   "jewelry.json :: ring: fixed options, carat x clarity table, per-character engraving": {
     "answers": {
       "shape": "oval",

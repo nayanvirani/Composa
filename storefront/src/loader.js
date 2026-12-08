@@ -53,12 +53,12 @@
     return m ? m[1] : null;
   }
 
-  function open(el, mode) {
+  function open(el, mode, extra) {
     var key = el.getAttribute('data-configurator-key');
     var config = configFor(key);
     if (!config) return;
     // Configurators set to "dedicated page" open there from every Customize button.
-    if (config.display_mode === 'page' && mode !== 'page' && config.handle) {
+    if (config.display_mode === 'page' && mode !== 'page' && config.handle && !extra) {
       location.href = (settings.proxy || '/apps/composa') + '/configure/' + config.handle;
       return;
     }
@@ -74,6 +74,9 @@
         locale: (d.documentElement.lang || 'en').slice(0, 2),
         currency: (w.Shopify && w.Shopify.currency) || null,
         loadStartedAt: t0,
+        answers: extra && extra.answers,
+        quantity: extra && extra.quantity,
+        replaceLineKey: extra && extra.line,
       });
     }).catch(function () {
       el.removeAttribute('aria-busy');
@@ -134,7 +137,22 @@
   // Dedicated page (/apps/composa/configure/{handle}) and ?composa=open deep links.
   function autoOpen() {
     var page = d.querySelector('[data-composa-page]');
-    if (page) return open(page, 'page');
+    if (page) return open(page, 'page', readJSON('[data-composa-answers]'));
+    // Edit from cart: /products/x?composa=edit&cfg=cfg_…&line=<cart line key>
+    var q = new URLSearchParams(location.search);
+    if (q.get('composa') === 'edit' && q.get('cfg')) {
+      var target = d.querySelector('[data-composa-open]');
+      if (!target) return;
+      fetch((settings.proxy || '/apps/composa') + '/configurations/' + encodeURIComponent(q.get('cfg')), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (c) {
+          if (!c) return open(target, 'popup');
+          var btn = d.querySelector('[data-composa-open][data-configurator-key="cfg_' + c.configurator_id + '"]') || target;
+          open(btn, 'popup', { answers: c.answers, quantity: c.quantity, line: q.get('line') });
+        })
+        .catch(function () {});
+      return;
+    }
     if (/[?&]composa=open/.test(location.search)) {
       var btn = d.querySelector('[data-composa-open]');
       if (btn) open(btn, 'popup');
@@ -158,6 +176,14 @@
           var img = cell.querySelector('img');
           if (img && img.src.indexOf('/apps/') === -1) { img.src = p._img; img.removeAttribute('srcset'); }
         }
+        var into = cell.querySelector('.cart-item__details, .product-option, td') || cell;
+        if (settings.features && settings.features.edit_in_cart && item.url && !cell.querySelector('.composa-cart-edit')) {
+          var edit = d.createElement('a');
+          edit.className = 'composa-cart-edit';
+          edit.href = item.url + (item.url.indexOf('?') < 0 ? '?' : '&') + 'composa=edit&cfg=' + encodeURIComponent(p._config_id) + '&line=' + encodeURIComponent(item.key);
+          edit.textContent = settings.edit_label || 'Edit';
+          into.appendChild(edit);
+        }
         if (!visible.length) return;
         var box = d.createElement('dl');
         box.className = 'composa-cart-summary';
@@ -166,7 +192,7 @@
           var dd = d.createElement('dd'); dd.textContent = p[k];
           box.appendChild(dt); box.appendChild(dd);
         });
-        (cell.querySelector('.cart-item__details, .product-option, td') || cell).appendChild(box);
+        into.appendChild(box);
       });
     }).catch(function () {});
   }

@@ -126,7 +126,7 @@ export default function Builder(props) {
                         {tabId === 'rules' && <RulesTab {...sharedProps} />}
                         {tabId === 'pricing' && <PricingTab {...sharedProps} basePriceCents={basePriceCents} variants={variants} />}
                         {tabId === 'layers' && <LayersTab {...sharedProps} />}
-                        {tabId === 'display' && <DisplayTab meta={meta} setMeta={setMeta} product={product} setProduct={setProduct} currency={shop.currency} />}
+                        {tabId === 'display' && <DisplayTab meta={meta} setMeta={setMeta} product={product} setProduct={setProduct} currency={shop.currency} features={features} />}
                         {tabId === 'assign' && <AssignTab configurator={meta} initial={assignments} conflicts={conflicts} usage={usage} />}
                         {tabId === 'publish' && (
                             <PublishTab

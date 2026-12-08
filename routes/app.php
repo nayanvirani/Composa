@@ -8,6 +8,7 @@ use App\Http\Controllers\App\HomeController;
 use App\Http\Controllers\App\OnboardingController;
 use App\Http\Controllers\App\OrderController;
 use App\Http\Controllers\App\ProductController;
+use App\Http\Controllers\App\QuoteController;
 use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\SupportController;
 use App\Http\Controllers\App\TranslationController;
@@ -29,6 +30,7 @@ Route::get('configurators/new', [ConfiguratorController::class, 'create'])->name
 Route::get('configurators/{configurator}', [ConfiguratorController::class, 'show'])->whereNumber('configurator')->name('configurators.show');
 
 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+Route::get('quotes', [QuoteController::class, 'index'])->name('quotes.index');
 Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics');
 Route::get('translations', [TranslationController::class, 'index'])->name('translations');
 Route::get('settings', [SettingsController::class, 'index'])->name('settings');
@@ -65,6 +67,10 @@ Route::prefix('api')->name('api.')->group(function () {
     Route::put('orders/{order}/status', [OrderController::class, 'updateStatus'])->whereNumber('order')->name('orders.status');
     Route::get('orders/{order}/pdf', [OrderController::class, 'pdf'])->whereNumber('order')->name('orders.pdf');
     Route::get('orders/{order}/files/{upload}', [OrderController::class, 'file'])->whereNumber('order')->name('orders.file');
+
+    Route::get('quotes/{quote}', [QuoteController::class, 'show'])->whereNumber('quote')->name('quotes.show');
+    Route::put('quotes/{quote}', [QuoteController::class, 'update'])->whereNumber('quote')->name('quotes.update');
+    Route::post('quotes/{quote}/draft-order', [QuoteController::class, 'draftOrder'])->whereNumber('quote')->name('quotes.draft');
 
     Route::get('analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
     Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');

@@ -98,14 +98,28 @@
 .cmp-done img { max-width: 240px; border-radius: var(--cmp-radius); }
 .cmp-done-title { font-size: 1.3em; font-weight: 600; margin: 0; }
 .composa-card-link { display: inline-block; margin-top: 6px; font-size: .9em; text-decoration: underline; }
+.composa-cart-edit { display: inline-block; margin-top: 6px; font-size: .85em; text-decoration: underline; }
 .composa-cart-summary { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: .85em; margin: 6px 0 0; }
 .composa-cart-summary dt { opacity: .7; }
 .composa-cart-summary dd { margin: 0; }
 [data-composa-open][aria-busy=true] { opacity: .6; cursor: progress; }
 
-/* Add-on products with quantities */
-.cmp-qty-tile { cursor: default; }
-.cmp-qty-tile.is-off { text-decoration: none; }
+/* Save & share, quote request */
+.cmp-panel-body { padding: 24px 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; flex: 1; }
+.cmp-link-row { display: flex; gap: 8px; }
+.cmp-link-row input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); background: var(--cmp-bg); color: inherit; }
+.cmp-qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cmp-qfield { display: flex; flex-direction: column; gap: 6px; font-size: .9em; font-weight: 600; }
+.cmp-qfield input, .cmp-qfield textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); background: var(--cmp-bg); color: inherit; }
+@media (max-width: 749px) { .cmp-qgrid { grid-template-columns: 1fr; } .cmp-link-row { flex-direction: column; } }
+
+/* Add-on product tiles */
+.cmp-product-tile { cursor: default; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; }
+.cmp-product-tile.is-off { text-decoration: none; }
+.cmp-tile-hit { border: 0; padding: 0; background: none; cursor: pointer; display: block; }
+.cmp-tile-hit .cmp-tile-img { display: block; }
+.cmp-product-tile select { width: 100%; font: inherit; font-size: .9em; padding: 6px 8px; border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); background: var(--cmp-bg); color: inherit; }
+.cmp-product-tile .cmp-btn { min-height: 36px; padding: 0 12px; font-size: .9em; }
 .cmp-stepper { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); margin-top: 4px; }
 .cmp-stepper button { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; width: 40px; height: 36px; cursor: pointer; }
 .cmp-stepper button[disabled] { opacity: .35; cursor: not-allowed; }

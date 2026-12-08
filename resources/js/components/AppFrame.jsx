@@ -8,6 +8,7 @@ const NAV = [
     ['/app', 'Home', true],
     ['/app/configurators', 'Configurators'],
     ['/app/orders', 'Orders'],
+    ['/app/quotes', 'Quotes'],
     ['/app/analytics', 'Analytics'],
     ['/app/translations', 'Translations'],
     ['/app/settings', 'Settings'],

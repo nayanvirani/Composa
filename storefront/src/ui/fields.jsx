@@ -42,9 +42,9 @@ export function Field({ field, state, value, onChange, t, money, priceOf, error,
   } else if (field.type === 'file') {
     control = <FileField field={field} value={value} onChange={onChange} t={t} settings={settings} label={label} />;
   } else if (field.type === 'product_picker') {
-    control = kindOf(field) === 'quantities'
-      ? <QuantityTiles field={field} state={state} value={value} onChange={onChange} t={t} priceOf={priceOf} />
-      : <Choice field={{ ...field, layout: field.layout || 'tiles' }} state={state} value={value} onChange={onChange} t={t} money={money} priceOf={priceOf} label={label} />;
+    control = (field.layout || 'tiles') === 'tiles'
+      ? <ProductTiles field={field} state={state} value={value} onChange={onChange} t={t} priceOf={priceOf} />
+      : <Choice field={field} state={state} value={value} onChange={onChange} t={t} money={money} priceOf={priceOf} label={label} />;
   }
 
   return (
@@ -154,36 +154,83 @@ function FileField({ field, value, onChange, t, settings, label }) {
   );
 }
 
-/** Add-on products with a − count + stepper on each tile ({value: count}). */
-function QuantityTiles({ field, state, value, onChange, t, priceOf }) {
-  const counts = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  const max = field.quantity?.max;
-  const set = (v, n) => {
-    const next = { ...counts };
-    if (n > 0) next[v] = n; else delete next[v];
-    onChange(Object.keys(next).length ? next : undefined);
-  };
-  const opts = (field.options || []).filter((o) => state?.options?.[String(o.value)]?.visible !== false);
+/**
+ * Add-on product tiles. Variants of one product share a tile with a dropdown (unless the field turns
+ * grouping off). Works for one choice, several choices, or a count per product ({value: count}).
+ */
+function ProductTiles({ field, state, value, onChange, t, priceOf }) {
+  const kind = kindOf(field);
+  const usable = (o) => state?.options?.[String(o.value)]?.visible !== false;
+  const opts = (field.options || []).filter(usable);
+  const groups = [];
+  const byProduct = {};
+  for (const o of opts) {
+    const key = field.group_variants !== false && o.linked_product_id ? o.linked_product_id : 'option:' + o.value;
+    if (!byProduct[key]) groups.push((byProduct[key] = { key, options: [] }));
+    byProduct[key].options.push(o);
+  }
+  const counts = kind === 'quantities' && value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const chosen = kind === 'checkbox' ? (Array.isArray(value) ? value.map(String) : []) : kind === 'radio' ? (value == null ? [] : [String(value)]) : Object.keys(counts);
+  const [current, setCurrent] = useState({});
+  const soldOut = (o) => !!state?.options?.[String(o.value)]?.disabled;
+
   return (
-    <div class="cmp-choices cmp-tiles cmp-qty-tiles" aria-labelledby={'cmp-' + field.key + '-label'} role="group">
-      {opts.map((o) => {
+    <div class="cmp-choices cmp-tiles cmp-product-tiles" role="group" aria-labelledby={'cmp-' + field.key + '-label'}>
+      {groups.map((g) => {
+        const inGroup = g.options.map((o) => String(o.value));
+        const selectedHere = chosen.filter((v) => inGroup.includes(v));
+        const pickValue = current[g.key] ?? selectedHere[0] ?? (g.options.find((o) => !soldOut(o)) || g.options[0]).value;
+        const o = g.options.find((x) => String(x.value) === String(pickValue)) || g.options[0];
         const v = String(o.value);
+        const name = g.options.length > 1 ? (o.linked_product_title || o.label) : t('option.' + field.key + '.' + o.value + '.label', o.label ?? v);
+        const on = selectedHere.length > 0;
+        const off = soldOut(o);
         const n = counts[v] || 0;
-        const soldOut = !!state?.options?.[v]?.disabled;
-        const name = t('option.' + field.key + '.' + o.value + '.label', o.label ?? v);
-        const price = priceOf(field, o);
+        const max = field.quantity?.max;
+
+        const choose = (next) => {
+          setCurrent({ ...current, [g.key]: next });
+          if (kind === 'radio' && on) onChange(next);
+          if (kind === 'checkbox' && on) onChange([...chosen.filter((x) => !inGroup.includes(x)), next]);
+        };
+        const toggle = () => {
+          if (off || kind === 'quantities') return;
+          if (kind === 'radio') onChange(on ? undefined : v);
+          else onChange(on ? chosen.filter((x) => !inGroup.includes(x)) : [...chosen, v]);
+        };
+        const setCount = (m) => {
+          const next = { ...counts };
+          if (m > 0) next[v] = m; else delete next[v];
+          onChange(Object.keys(next).length ? next : undefined);
+        };
+
         return (
-          <div key={v} class={'cmp-choice cmp-qty-tile' + (n ? ' is-on' : '') + (soldOut ? ' is-off' : '')}>
-            <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} />
+          <div key={g.key} class={'cmp-choice cmp-product-tile' + (on ? ' is-on' : '') + (off ? ' is-off' : '')}>
+            {kind === 'quantities' ? (
+              <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} />
+            ) : (
+              <button type="button" class="cmp-tile-hit" role={kind === 'radio' ? 'radio' : 'checkbox'} aria-checked={on} aria-disabled={off} onClick={toggle} aria-label={name}>
+                <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} />
+              </button>
+            )}
             <span class="cmp-choice-text">
               <span class="cmp-choice-name">{name}</span>
-              <span class="cmp-choice-desc">{soldOut ? t('ui.sold_out') : price}</span>
+              <span class="cmp-choice-desc">{off ? t('ui.sold_out') : priceOf(field, o)}</span>
             </span>
-            <span class="cmp-stepper">
-              <button type="button" onClick={() => set(v, n - 1)} disabled={!n} aria-label={t('ui.remove') + ' ' + name}>−</button>
-              <output aria-live="polite" aria-label={name}>{n}</output>
-              <button type="button" onClick={() => set(v, n + 1)} disabled={soldOut || (max != null && n >= max)} aria-label={t('ui.add') + ' ' + name}>+</button>
-            </span>
+            {g.options.length > 1 ? (
+              <select aria-label={name} value={v} onChange={(e) => choose(e.currentTarget.value)}>
+                {g.options.map((x) => <option key={x.value} value={x.value} disabled={soldOut(x)}>{x.variant_title || x.label}{soldOut(x) ? ' — ' + t('ui.sold_out') : ''}</option>)}
+              </select>
+            ) : null}
+            {kind === 'quantities' ? (
+              <span class="cmp-stepper">
+                <button type="button" onClick={() => setCount(n - 1)} disabled={!n} aria-label={t('ui.remove') + ' ' + name}>−</button>
+                <output aria-live="polite" aria-label={name}>{n}</output>
+                <button type="button" onClick={() => setCount(n + 1)} disabled={off || (max != null && n >= max)} aria-label={t('ui.add') + ' ' + name}>+</button>
+              </span>
+            ) : (
+              <button type="button" class={'cmp-btn' + (on ? '' : ' is-ghost')} onClick={toggle} disabled={off}>{on ? '✓ ' + t('ui.added_short') : t('ui.add')}</button>
+            )}
           </div>
         );
       })}

@@ -3,14 +3,16 @@
 namespace App\Jobs;
 
 use App\Models\Configuration;
+use App\Models\SavedDesign;
 use App\Models\Upload;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Daily: expires configurations that never became orders and deletes shopper uploads that were
- * never ordered. Uploads attached to an order are kept for production.
+ * Daily: expires configurations that never became orders, deletes expired saved designs, and
+ * deletes shopper uploads that were never ordered. Uploads attached to an order are kept for
+ * production.
  */
 class CleanupStorefrontData implements ShouldQueue
 {
@@ -19,6 +21,7 @@ class CleanupStorefrontData implements ShouldQueue
     public function handle(): void
     {
         Configuration::query()->where('status', 'cart')->where('expires_at', '<', now())->update(['status' => 'expired']);
+        SavedDesign::query()->where('expires_at', '<', now())->delete();
 
         $disk = Storage::disk(config('composa.uploads.disk'));
         Upload::query()

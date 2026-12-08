@@ -61,6 +61,19 @@ class StorefrontPublisher
             'display' => $c->display ?? [],
             'definition' => self::publicDefinition($definition),
             'linked' => self::linked($c, $definition),
+            'features' => self::features($c),
+        ];
+    }
+
+    /** Shopper features this store's plan includes. */
+    private static function features(Configurator $c): array
+    {
+        $limits = $c->shop ? PlanLimits::for($c->shop) : null;
+
+        return [
+            'save' => (bool) $limits?->feature('save_designs', false),
+            'edit' => (bool) $limits?->feature('edit_in_cart', false),
+            'quotes' => (bool) $limits?->feature('quotes', false),
         ];
     }
 
@@ -121,6 +134,7 @@ class StorefrontPublisher
             'currency' => $shop->currency,
             'appearance' => $shop->setting('appearance', ['inherit_theme' => true]),
             'cart' => $shop->setting('cart', ['after_add' => 'drawer', 'summary_lines' => 6]),
+            'features' => ['edit_in_cart' => (bool) PlanLimits::for($shop)->feature('edit_in_cart', false)],
             'uploads' => ['max_mb' => (int) $shop->setting('files.max_mb', config('composa.uploads.max_mb')), 'types' => $shop->setting('files.types', config('composa.uploads.allowed'))],
         ];
     }

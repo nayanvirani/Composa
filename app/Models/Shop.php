@@ -78,6 +78,16 @@ class Shop extends Model
         return $this->hasMany(ShopNote::class);
     }
 
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class);
+    }
+
+    public function savedDesigns(): HasMany
+    {
+        return $this->hasMany(SavedDesign::class);
+    }
+
     public function tickets(): HasMany
     {
         return $this->hasMany(SupportTicket::class);

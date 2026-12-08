@@ -27,7 +27,7 @@ export const LAYOUTS = [
 
 export function newField(type, key) {
     const base = { key, type, label: FIELD_TYPES.find((t) => t.type === type)?.label || 'Field', required: false };
-    if (type === 'product_picker') return { ...base, options: [], layout: 'tiles', multiple: false };
+    if (type === 'product_picker') return { ...base, options: [], layout: 'tiles', multiple: false, group_variants: true };
     if (CHOICE_TYPES.includes(type)) {
         base.options = [
             { value: 'option_a', label: 'Option A', default: type !== 'checkbox' },
@@ -60,6 +60,9 @@ export function optionsFromPicker(selection, existing = []) {
                 label,
                 image: v.image?.originalSrc || v.image?.url || productImage,
                 linked_variant_id: v.id,
+                linked_product_id: product.id,
+                linked_product_title: product.title,
+                variant_title: single ? null : v.title,
                 linked_label: label,
                 linked_price_cents: priceCents,
                 // Charges the product's live Shopify price; the snapshot is only a fallback.

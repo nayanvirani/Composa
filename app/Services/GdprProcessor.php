@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Configuration;
 use App\Models\ConfiguredOrder;
 use App\Models\GdprRequest;
+use App\Models\Quote;
+use App\Models\SavedDesign;
 use App\Models\Shop;
 use App\Models\Upload;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +41,13 @@ class GdprProcessor
             'answers' => $o->configuration?->answers,
             'summary' => $o->configuration?->summary,
         ])->all();
+        if ($email = $this->email($request)) {
+            $export = [
+                'configured_orders' => $export,
+                'quotes' => Quote::query()->where('shop_id', $request->shop_id)->where('email', $email)->get(['number', 'name', 'email', 'company', 'phone', 'message', 'summary', 'created_at'])->toArray(),
+                'saved_designs' => SavedDesign::query()->where('shop_id', $request->shop_id)->where('email', $email)->get(['id', 'answers', 'created_at'])->toArray(),
+            ];
+        }
         $path = 'gdpr/'.$request->shop_domain.'/data-request-'.$request->id.'.json';
         Storage::disk(config('composa.uploads.disk'))->put($path, json_encode($export, JSON_PRETTY_PRINT));
 
@@ -55,7 +64,23 @@ class GdprProcessor
             }
         }
 
-        return $orders->count().' configured order lines redacted.';
+        $quotes = 0;
+        $designs = 0;
+        if ($email = $this->email($request)) {
+            // Quotes keep their amounts for the merchant's records; contact details are removed.
+            $quotes = Quote::query()->where('shop_id', $request->shop_id)->where('email', $email)
+                ->update(['name' => 'Redacted', 'email' => 'redacted@invalid', 'company' => null, 'phone' => null, 'message' => null]);
+            $designs = SavedDesign::query()->where('shop_id', $request->shop_id)->where('email', $email)->delete();
+        }
+
+        return $orders->count().' configured order lines, '.$quotes.' quotes and '.$designs.' saved designs redacted.';
+    }
+
+    private function email(GdprRequest $request): ?string
+    {
+        $email = $request->payload['customer']['email'] ?? null;
+
+        return $email ? mb_strtolower((string) $email) : null;
     }
 
     private function redactShop(GdprRequest $request): string
