@@ -188,7 +188,9 @@ class ShopperController extends Controller
         $rows = SpecSheet::rows($definition, $r['result']['answers']);
 
         $quote = DB::transaction(function () use ($shop, $configurator, $data, $r, $rows) {
-            $next = 1001 + Quote::query()->where('shop_id', $shop->id)->lockForUpdate()->count();
+            // Locking the shop row serialises numbering, so two requests never share a number.
+            Shop::query()->whereKey($shop->id)->lockForUpdate()->first();
+            $next = 1001 + Quote::query()->where('shop_id', $shop->id)->count();
 
             return Quote::query()->create([
                 'shop_id' => $shop->id,
