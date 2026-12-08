@@ -6,6 +6,26 @@ import { proxy } from './lib.js';
 export const localFiles = {};
 const isImage = (file) => /^image\/(png|jpe?g|webp|gif|svg\+xml)$/i.test(file.type || '');
 
+/** Most picks a field allows (max_choices), or null. */
+const maxOf = (field) => {
+  const m = field.validation?.max_choices;
+  return m == null || m === '' || !Number.isFinite(Number(m)) ? null : Number(m);
+};
+/**
+ * Adds a pick within the field's maximum: with a maximum of one the new pick replaces the old one;
+ * otherwise a pick beyond the maximum is refused (returns null).
+ */
+export function addPick(field, current, value) {
+  const max = maxOf(field);
+  if (max == null || current.length < max) return [...current, value];
+  return max === 1 ? [value] : null;
+}
+function PickCount({ field, n, t }) {
+  const max = maxOf(field);
+  if (max == null || max < 2) return null;
+  return <span class={'cmp-count' + (n >= max ? ' is-full' : '')}>{t('ui.picked', null, { n, max })}</span>;
+}
+
 const CHOICE = ['image_tiles', 'swatch', 'buttons', 'dropdown', 'radio'];
 
 function layoutOf(field) {
@@ -73,7 +93,9 @@ function Choice({ field, state, value, onChange, t, money, priceOf, label }) {
   const pick = (o) => {
     if (multi) {
       const cur = Array.isArray(value) ? value : [];
-      onChange(selected(o) ? cur.filter((v) => String(v) !== String(o.value)) : [...cur, o.value]);
+      if (selected(o)) return onChange(cur.filter((v) => String(v) !== String(o.value)));
+      const next = addPick(field, cur, o.value);
+      if (next) onChange(next);
     } else onChange(o.value);
   };
 
@@ -90,18 +112,22 @@ function Choice({ field, state, value, onChange, t, money, priceOf, label }) {
   }
 
   const chosenName = layout === 'swatches' && !multi ? opts.find((o) => selected(o)) : null;
+  const max = maxOf(field);
+  const full = multi && max != null && max > 1 && Array.isArray(value) && value.length >= max;
   return (
     <>
+    {multi ? <PickCount field={field} n={Array.isArray(value) ? value.length : 0} t={t} /> : null}
     {chosenName ? <span class="cmp-swatch-name">{t('option.' + field.key + '.' + chosenName.value + '.label', chosenName.label ?? String(chosenName.value))}{priceOf(field, chosenName) ? ' · ' + priceOf(field, chosenName) : ''}</span> : null}
     <div class={'cmp-choices cmp-' + layout} role={multi ? 'group' : 'radiogroup'} aria-labelledby={'cmp-' + field.key + '-label'}>
       {opts.map((o) => {
-        const dis = !!state?.options?.[String(o.value)]?.disabled;
         const on = selected(o);
+        const dis = !!state?.options?.[String(o.value)]?.disabled;
+        const capped = full && !on;
         const name = t('option.' + field.key + '.' + o.value + '.label', o.label ?? String(o.value));
         const desc = o.description ? t('option.' + field.key + '.' + o.value + '.description', o.description) : null;
         const price = priceOf(field, o);
         return (
-          <button type="button" key={o.value} class={'cmp-choice' + (on ? ' is-on' : '') + (dis ? ' is-off' : '')} role={multi ? 'checkbox' : 'radio'} aria-checked={on} aria-disabled={dis} disabled={dis} onClick={() => pick(o)} title={dis ? t('ui.sold_out') : name}>
+          <button type="button" key={o.value} class={'cmp-choice' + (on ? ' is-on' : '') + (dis ? ' is-off' : '') + (capped ? ' is-capped' : '')} role={multi ? 'checkbox' : 'radio'} aria-checked={on} aria-disabled={dis} disabled={dis} onClick={() => pick(o)} title={dis ? t('ui.sold_out') : name}>
             {layout === 'swatches' ? <span class="cmp-swatch" style={{ background: o.image ? 'center/cover url(' + o.image + ')' : o.swatch || '#ddd' }} /> : null}
             {layout === 'tiles' ? <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} /> : null}
             {layout === 'radio' || layout === 'checkbox' ? <span class={'cmp-dot' + (multi ? ' is-box' : '')} /> : null}
@@ -188,9 +214,14 @@ function ProductTiles({ field, state, value, onChange, t, priceOf }) {
   const counts = kind === 'quantities' && value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const chosen = kind === 'checkbox' ? (Array.isArray(value) ? value.map(String) : []) : kind === 'radio' ? (value == null ? [] : [String(value)]) : Object.keys(counts);
   const [current, setCurrent] = useState({});
+  const max = maxOf(field);
+  const total = kind === 'quantities' ? Object.values(counts).reduce((a, n) => a + Number(n || 0), 0) : chosen.length;
+  const full = max != null && total >= max;
   const soldOut = (o) => !!state?.options?.[String(o.value)]?.disabled;
 
   return (
+    <>
+    {kind !== 'radio' ? <PickCount field={field} n={total} t={t} /> : null}
     <div class="cmp-choices cmp-tiles cmp-product-tiles" role="group" aria-labelledby={'cmp-' + field.key + '-label'}>
       {groups.map((g) => {
         const inGroup = g.options.map((o) => String(o.value));
@@ -202,7 +233,6 @@ function ProductTiles({ field, state, value, onChange, t, priceOf }) {
         const on = selectedHere.length > 0;
         const off = soldOut(o);
         const n = counts[v] || 0;
-        const max = field.quantity?.max;
 
         const choose = (next) => {
           setCurrent({ ...current, [g.key]: next });
@@ -212,16 +242,24 @@ function ProductTiles({ field, state, value, onChange, t, priceOf }) {
         const toggle = () => {
           if (off || kind === 'quantities') return;
           if (kind === 'radio') onChange(on ? undefined : v);
-          else onChange(on ? chosen.filter((x) => !inGroup.includes(x)) : [...chosen, v]);
+          else if (on) onChange(chosen.filter((x) => !inGroup.includes(x)));
+          else {
+            const next = addPick(field, chosen, v);
+            if (next) onChange(next);
+          }
         };
         const setCount = (m) => {
+          if (m > n && full) {
+            if (max === 1) onChange({ [v]: 1 });
+            return;
+          }
           const next = { ...counts };
           if (m > 0) next[v] = m; else delete next[v];
           onChange(Object.keys(next).length ? next : undefined);
         };
 
         return (
-          <div key={g.key} class={'cmp-choice cmp-product-tile' + (on ? ' is-on' : '') + (off ? ' is-off' : '')}>
+          <div key={g.key} class={'cmp-choice cmp-product-tile' + (on ? ' is-on' : '') + (off ? ' is-off' : '') + (full && !on && kind === 'checkbox' && max > 1 ? ' is-capped' : '')}>
             {kind === 'quantities' ? (
               <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} />
             ) : (
@@ -242,14 +280,15 @@ function ProductTiles({ field, state, value, onChange, t, priceOf }) {
               <span class="cmp-stepper">
                 <button type="button" onClick={() => setCount(n - 1)} disabled={!n} aria-label={t('ui.remove') + ' ' + name}>−</button>
                 <output aria-live="polite" aria-label={name}>{n}</output>
-                <button type="button" onClick={() => setCount(n + 1)} disabled={off || (max != null && n >= max)} aria-label={t('ui.add') + ' ' + name}>+</button>
+                <button type="button" onClick={() => setCount(n + 1)} disabled={off || (field.quantity?.max != null && n >= field.quantity.max) || (full && max !== 1)} aria-label={t('ui.add') + ' ' + name}>+</button>
               </span>
             ) : (
-              <button type="button" class={'cmp-btn' + (on ? '' : ' is-ghost')} onClick={toggle} disabled={off}>{on ? '✓ ' + t('ui.added_short') : t('ui.add')}</button>
+              <button type="button" class={'cmp-btn' + (on ? '' : ' is-ghost')} onClick={toggle} disabled={off || (full && !on && kind === 'checkbox' && max > 1)}>{on ? '✓ ' + t('ui.added_short') : t('ui.add')}</button>
             )}
           </div>
         );
       })}
     </div>
+    </>
   );
 }

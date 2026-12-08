@@ -7,6 +7,11 @@ import { money } from '@/lib/format';
  * Live preview: the same engine the storefront runs, on the current draft. Clicking an option sets
  * a test answer so rules, availability and price can be checked while editing.
  */
+const maxChoices = (field) => {
+    const m = field.validation?.max_choices;
+    return m == null || m === '' || !Number.isFinite(Number(m)) ? null : Number(m);
+};
+
 export default function PreviewPanel({ definition, basePriceCents, variants, currency }) {
     const [answers, setAnswers] = useState({});
     const [stepIndex, setStepIndex] = useState(0);
@@ -19,11 +24,24 @@ export default function PreviewPanel({ definition, basePriceCents, variants, cur
         if (kindOf(field) === 'quantities') {
             const cur = { ...(answers[field.key] && typeof answers[field.key] === 'object' && !Array.isArray(answers[field.key]) ? answers[field.key] : {}) };
             const n = Math.max(0, (cur[value] || 0) + delta);
+            const max = maxChoices(field);
+            const total = Object.values(cur).reduce((a, x) => a + Number(x || 0), 0);
+            if (delta > 0 && max != null && total >= max) {
+                if (max === 1) setAnswers({ ...answers, [field.key]: { [value]: 1 } });
+                return;
+            }
             if (n) cur[value] = n; else delete cur[value];
             setAnswers({ ...answers, [field.key]: cur });
         } else if (kindOf(field) === 'checkbox') {
             const cur = Array.isArray(answers[field.key]) ? answers[field.key] : [];
-            setAnswers({ ...answers, [field.key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] });
+            if (cur.includes(value)) return setAnswers({ ...answers, [field.key]: cur.filter((v) => v !== value) });
+            const max = maxChoices(field);
+            if (max != null && cur.length >= max) {
+                // A maximum of one swaps the pick; otherwise extra picks are refused, as on the storefront.
+                if (max === 1) setAnswers({ ...answers, [field.key]: [value] });
+                return;
+            }
+            setAnswers({ ...answers, [field.key]: [...cur, value] });
         } else setAnswers({ ...answers, [field.key]: value });
     };
 

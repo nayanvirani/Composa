@@ -107,6 +107,10 @@
 .cmp-tiles .cmp-choice-text { padding: 0 4px; }
 .cmp-tile-img { aspect-ratio: 1; background: var(--cmp-soft) center/cover no-repeat; border-radius: calc(var(--cmp-radius) - 3px); transition: transform .35s var(--cmp-ease); }
 .cmp-tiles .cmp-choice:not(.is-off):hover .cmp-tile-img { transform: scale(1.03); }
+.cmp-count { font-size: .82em; color: var(--cmp-muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+.cmp-count.is-full { color: var(--cmp-accent); font-weight: 600; }
+.cmp-choice.is-capped { opacity: .45; }
+.cmp-choice.is-capped:hover { transform: none; box-shadow: none; }
 .cmp-swatch-name { font-size: .9em; color: var(--cmp-muted); margin-top: -4px; }
 .cmp-swatches { gap: 12px; }
 .cmp-swatches .cmp-choice { padding: 3px; border-radius: 99px; }
