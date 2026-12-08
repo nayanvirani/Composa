@@ -200,6 +200,14 @@ class ConfiguratorService
         foreach (['steps', 'rules', 'price_rules', 'layers'] as $k) {
             $definition[$k] = array_values((array) ($definition[$k] ?? []));
         }
+        // Choice fields and product pickers always carry an options list (older drafts may lack one).
+        foreach ($definition['steps'] as $si => $step) {
+            foreach ($step['fields'] ?? [] as $fi => $field) {
+                if (in_array($field['type'] ?? '', [...DefinitionValidator::CHOICE_TYPES, 'product_picker'], true)) {
+                    $definition['steps'][$si]['fields'][$fi]['options'] = array_values((array) ($field['options'] ?? []));
+                }
+            }
+        }
 
         return $definition;
     }

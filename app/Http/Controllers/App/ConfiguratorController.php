@@ -93,7 +93,7 @@ class ConfiguratorController extends Controller
                 'published_version' => $c->publishedVersion?->version, 'draft_version' => $draft->version,
                 'variant_changes' => $c->display['variant_changes'] ?? [], 'variant_synced_at' => $c->display['variant_synced_at'] ?? null,
             ],
-            'definition' => $draft->definition,
+            'definition' => ConfiguratorService::normalise($draft->definition),
             'tab' => $tab,
             'problems' => DefinitionValidator::validate($draft->definition),
             'violations' => $limits->violations($draft->definition, $c),

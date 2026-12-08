@@ -258,10 +258,10 @@ function FieldCard({ field, index, count, allKeys, limits, allowed, tables, onCh
                         <InlineStack align="space-between">
                             <Text fontWeight="semibold">Options · {(field.options || []).length}{limits.options ? ' / ' + limits.options : ''}</Text>
                             {picker && (
-                                <Button size="slim" variant="primary" disabled={limits.options && field.options.length >= limits.options} onClick={pickProducts}>Add products</Button>
+                                <Button size="slim" variant="primary" disabled={limits.options && (field.options || []).length >= limits.options} onClick={pickProducts}>Add products</Button>
                             )}
                             {!variant && !picker && (
-                                <Button size="slim" disabled={limits.options && field.options.length >= limits.options} onClick={() => onChange({ options: [...field.options, { value: uniqueKey('option_' + (field.options.length + 1), field.options.map((o) => String(o.value))), label: 'New option' }] })}>Add option</Button>
+                                <Button size="slim" disabled={limits.options && (field.options || []).length >= limits.options} onClick={() => onChange({ options: [...(field.options || []), { value: uniqueKey('option_' + ((field.options || []).length + 1), (field.options || []).map((o) => String(o.value))), label: 'New option' }] })}>Add option</Button>
                             )}
                         </InlineStack>
                         {picker && !(field.options || []).length && <Text tone="subdued">No products yet. Use “Add products” to choose what shoppers can pick.</Text>}
