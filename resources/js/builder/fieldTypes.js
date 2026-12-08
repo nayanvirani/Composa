@@ -53,12 +53,17 @@ export function optionsFromPicker(selection, existing = []) {
             if (seen.has(value)) continue;
             seen.add(value);
             const single = !v.title || v.title === 'Default Title' || (product.variants || []).length === 1;
+            const priceCents = Math.round((Number(v.price) || 0) * 100);
+            const label = single ? product.title : product.title + ' — ' + v.title;
             out.push({
                 value,
-                label: single ? product.title : product.title + ' — ' + v.title,
+                label,
                 image: v.image?.originalSrc || v.image?.url || productImage,
                 linked_variant_id: v.id,
-                price_rule: { type: 'fixed', amount: Number(v.price) || 0 },
+                linked_label: label,
+                linked_price_cents: priceCents,
+                // Charges the product's live Shopify price; the snapshot is only a fallback.
+                price_rule: { type: 'product', snapshot_cents: priceCents },
             });
         }
     }

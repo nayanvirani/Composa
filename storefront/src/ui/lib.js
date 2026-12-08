@@ -38,13 +38,13 @@ const UI = {
   'ui.total': 'Total', 'ui.quantity': 'Quantity', 'ui.edit': 'Edit', 'ui.required': 'Please choose an option', 'ui.sold_out': 'Sold out',
   'ui.unavailable': 'Unavailable', 'ui.added': 'Added to your cart', 'ui.upload': 'Upload a file', 'ui.add_another': 'Add another',
   'ui.remove': 'Remove', 'ui.customize': 'Customize', 'ui.view_cart': 'View cart', 'ui.design_another': 'Design another', 'ui.close': 'Close',
-  'ui.step_of': 'Step {n} of {total}', 'ui.included': 'Included', 'ui.uploading': 'Uploading…',
+  'ui.step_of': 'Step {n} of {total}', 'ui.included': 'Included', 'ui.uploading': 'Uploading…', 'ui.add': 'Add',
 };
 
 export const ERRORS = {
   required: 'Please complete this.', invalid_option: 'Choose one of the options.', max_length: 'Too long.', min_length: 'Too short.', pattern: 'Contains characters that aren’t allowed.',
   min: 'Too small.', max: 'Too large.', min_w: 'Width is too small.', max_w: 'Width is too large.', min_h: 'Height is too small.', max_h: 'Height is too large.',
-  min_choices: 'Choose more options.', max_choices: 'Choose fewer options.', variant_unavailable: 'This combination is unavailable.', formula_error: 'This combination can’t be priced.', price_table_missing: 'This combination can’t be priced.',
+  min_choices: 'Choose more options.', max_choices: 'Choose fewer options.', max_quantity: 'That’s more than the maximum for one product.', variant_unavailable: 'This combination is unavailable.', formula_error: 'This combination can’t be priced.', price_table_missing: 'This combination can’t be priced.',
 };
 
 /** Translation lookup with fallback to the definition's default text. */

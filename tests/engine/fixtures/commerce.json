@@ -157,5 +157,37 @@
     "answers": {"charm": "999"},
     "context": {"base_price_cents": 1000},
     "expect": {"valid": false, "errors": ["required"]}
+  },
+  {
+    "id": "addon-live-quantities",
+    "name": "add-on products: live prices, % off, quantity per product, condition on chosen add-ons",
+    "definition": {"steps": [{"key": "s1", "title": "Charms", "fields": [{"key": "charm", "type": "product_picker", "options": [{"value": "101", "label": "Heart charm", "linked_variant_id": "gid://shopify/ProductVariant/101", "price_rule": {"type": "product", "snapshot_cents": 1000}}, {"value": "102", "label": "Star charm", "linked_variant_id": "gid://shopify/ProductVariant/102", "price_rule": {"type": "product", "snapshot_cents": 2000, "adjust": "percent_off", "value": 10}}], "quantity": {"enabled": true, "max": 3}}]}], "price_rules": [{"id": "wrap", "label": "Gift wrap", "type": "fixed", "amount": 5, "when": {"field": "charm", "op": "in", "value": ["102"]}}]},
+    "answers": {"charm": {"101": 2, "102": 1}},
+    "context": {"base_price_cents": 1000, "linked": {"gid://shopify/ProductVariant/101": {"price_cents": 1250, "available": true}, "gid://shopify/ProductVariant/102": {"price_cents": 2000, "available": true}}},
+    "expect": {"valid": true, "unit_cents": 5800, "answers": {"charm": {"101": 2, "102": 1}}}
+  },
+  {
+    "id": "addon-sold-out",
+    "name": "add-on products: a sold-out product is disabled and dropped from the answer",
+    "definition": {"steps": [{"key": "s1", "title": "Charms", "fields": [{"key": "charm", "type": "product_picker", "options": [{"value": "101", "label": "Heart charm", "linked_variant_id": "gid://shopify/ProductVariant/101", "price_rule": {"type": "product", "snapshot_cents": 1000}}, {"value": "102", "label": "Star charm", "linked_variant_id": "gid://shopify/ProductVariant/102", "price_rule": {"type": "product", "snapshot_cents": 2000, "adjust": "percent_off", "value": 10}}], "quantity": {"enabled": true, "max": 3}}]}]},
+    "answers": {"charm": {"101": 1, "102": 1}},
+    "context": {"base_price_cents": 1000, "linked": {"gid://shopify/ProductVariant/101": {"price_cents": 1250, "available": true}, "gid://shopify/ProductVariant/102": {"price_cents": 2000, "available": false}}},
+    "expect": {"valid": true, "unit_cents": 2250, "answers": {"charm": {"101": 1}}, "disabled_options": {"charm": ["102"]}}
+  },
+  {
+    "id": "addon-max-quantity",
+    "name": "add-on products: more than the per-product maximum is an error",
+    "definition": {"steps": [{"key": "s1", "title": "Charms", "fields": [{"key": "charm", "type": "product_picker", "options": [{"value": "101", "label": "Heart charm", "linked_variant_id": "gid://shopify/ProductVariant/101", "price_rule": {"type": "product", "snapshot_cents": 1000}}, {"value": "102", "label": "Star charm", "linked_variant_id": "gid://shopify/ProductVariant/102", "price_rule": {"type": "product", "snapshot_cents": 2000, "adjust": "percent_off", "value": 10}}], "quantity": {"enabled": true, "max": 3}}]}]},
+    "answers": {"charm": {"101": 5}},
+    "context": {"base_price_cents": 1000, "linked": {"gid://shopify/ProductVariant/101": {"price_cents": 1250, "available": true}, "gid://shopify/ProductVariant/102": {"price_cents": 2000, "available": true}}},
+    "expect": {"valid": false, "errors": ["max_quantity"]}
+  },
+  {
+    "id": "addon-snapshot",
+    "name": "add-on products: without live prices the snapshot price is used",
+    "definition": {"steps": [{"key": "s1", "title": "Charms", "fields": [{"key": "charm", "type": "product_picker", "options": [{"value": "101", "label": "Heart charm", "linked_variant_id": "gid://shopify/ProductVariant/101", "price_rule": {"type": "product", "snapshot_cents": 1000}}, {"value": "102", "label": "Star charm", "linked_variant_id": "gid://shopify/ProductVariant/102", "price_rule": {"type": "product", "snapshot_cents": 2000, "adjust": "percent_off", "value": 10}}], "required": true}]}]},
+    "answers": {"charm": "101"},
+    "context": {"base_price_cents": 1000},
+    "expect": {"valid": true, "unit_cents": 2000}
   }
 ]

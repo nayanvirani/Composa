@@ -13,7 +13,7 @@ final class DefinitionValidator
 
     public const CHOICE_TYPES = ['image_tiles', 'swatch', 'buttons', 'dropdown', 'radio', 'checkbox'];
 
-    public const PRICE_TYPES = ['fixed', 'percent', 'per_unit', 'per_char', 'tiered', 'table', 'formula'];
+    public const PRICE_TYPES = ['fixed', 'percent', 'per_unit', 'per_char', 'tiered', 'table', 'formula', 'product'];
 
     public const OPS = ['eq', 'neq', 'in', 'not_in', 'contains', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte'];
 
@@ -88,6 +88,9 @@ final class DefinitionValidator
                         }
                         $values[$v] = true;
                         self::checkPriceRule($o['price_rule'] ?? null, "$path.options.$oi.price_rule", $definition, $err);
+                        if (($o['price_rule']['type'] ?? null) === 'product' && empty($o['linked_variant_id'])) {
+                            $err("$path.options.$oi.price_rule", 'Product price needs the option to be linked to a product.');
+                        }
                     }
                 }
                 self::checkPriceRule($field['price_rule'] ?? null, "$path.price_rule", $definition, $err);

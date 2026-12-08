@@ -42,7 +42,9 @@ export function Field({ field, state, value, onChange, t, money, priceOf, error,
   } else if (field.type === 'file') {
     control = <FileField field={field} value={value} onChange={onChange} t={t} settings={settings} label={label} />;
   } else if (field.type === 'product_picker') {
-    control = <Choice field={{ ...field, layout: field.layout || 'tiles' }} state={state} value={value} onChange={onChange} t={t} money={money} priceOf={priceOf} label={label} />;
+    control = kindOf(field) === 'quantities'
+      ? <QuantityTiles field={field} state={state} value={value} onChange={onChange} t={t} priceOf={priceOf} />
+      : <Choice field={{ ...field, layout: field.layout || 'tiles' }} state={state} value={value} onChange={onChange} t={t} money={money} priceOf={priceOf} label={label} />;
   }
 
   return (
@@ -148,6 +150,43 @@ function FileField({ field, value, onChange, t, settings, label }) {
         </label>
       )}
       {err ? <p class="cmp-error" role="alert">{err}</p> : null}
+    </div>
+  );
+}
+
+/** Add-on products with a − count + stepper on each tile ({value: count}). */
+function QuantityTiles({ field, state, value, onChange, t, priceOf }) {
+  const counts = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const max = field.quantity?.max;
+  const set = (v, n) => {
+    const next = { ...counts };
+    if (n > 0) next[v] = n; else delete next[v];
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+  const opts = (field.options || []).filter((o) => state?.options?.[String(o.value)]?.visible !== false);
+  return (
+    <div class="cmp-choices cmp-tiles cmp-qty-tiles" aria-labelledby={'cmp-' + field.key + '-label'} role="group">
+      {opts.map((o) => {
+        const v = String(o.value);
+        const n = counts[v] || 0;
+        const soldOut = !!state?.options?.[v]?.disabled;
+        const name = t('option.' + field.key + '.' + o.value + '.label', o.label ?? v);
+        const price = priceOf(field, o);
+        return (
+          <div key={v} class={'cmp-choice cmp-qty-tile' + (n ? ' is-on' : '') + (soldOut ? ' is-off' : '')}>
+            <span class="cmp-tile-img" style={o.image ? { backgroundImage: 'url(' + o.image + ')' } : null} />
+            <span class="cmp-choice-text">
+              <span class="cmp-choice-name">{name}</span>
+              <span class="cmp-choice-desc">{soldOut ? t('ui.sold_out') : price}</span>
+            </span>
+            <span class="cmp-stepper">
+              <button type="button" onClick={() => set(v, n - 1)} disabled={!n} aria-label={t('ui.remove') + ' ' + name}>−</button>
+              <output aria-live="polite" aria-label={name}>{n}</output>
+              <button type="button" onClick={() => set(v, n + 1)} disabled={soldOut || (max != null && n >= max)} aria-label={t('ui.add') + ' ' + name}>+</button>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

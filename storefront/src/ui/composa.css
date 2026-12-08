@@ -103,6 +103,14 @@
 .composa-cart-summary dd { margin: 0; }
 [data-composa-open][aria-busy=true] { opacity: .6; cursor: progress; }
 
+/* Add-on products with quantities */
+.cmp-qty-tile { cursor: default; }
+.cmp-qty-tile.is-off { text-decoration: none; }
+.cmp-stepper { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); margin-top: 4px; }
+.cmp-stepper button { border: 0; background: none; color: inherit; font: inherit; font-size: 18px; width: 40px; height: 36px; cursor: pointer; }
+.cmp-stepper button[disabled] { opacity: .35; cursor: not-allowed; }
+.cmp-stepper output { min-width: 24px; text-align: center; font-weight: 600; }
+
 /* Phones: full-height bottom sheet, preview on top. */
 @media (max-width: 749px) {
   .cmp-root.is-modal { align-items: flex-end; }

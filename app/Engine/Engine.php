@@ -18,15 +18,100 @@ final class Engine
 
     private const MULTI_TYPES = ['checkbox'];
 
-    /** How a field behaves: a product picker is a single choice, or a multi-select when it allows several. */
+    /**
+     * How a field behaves. A product picker is a single choice, a multi-select when it allows several,
+     * or a quantities map ({value: count}) when shoppers choose how many of each product.
+     */
     private static function kindOf(array $field): string
     {
         $type = $field['type'] ?? '';
         if ($type === 'product_picker') {
-            return empty($field['multiple']) ? 'radio' : 'checkbox';
+            return ! empty($field['quantity']['enabled']) ? 'quantities' : (empty($field['multiple']) ? 'radio' : 'checkbox');
         }
 
         return $type;
+    }
+
+    /** A field answer as [[value, count], ...]: one per selected option. */
+    private static function picks(array $field, mixed $value): array
+    {
+        if (self::isEmpty($value)) {
+            return [];
+        }
+        if (self::kindOf($field) === 'quantities' && is_array($value) && ! self::isList($value)) {
+            $out = [];
+            foreach ($value as $k => $n) {
+                $out[] = [(string) $k, (int) floor(self::num($n))];
+            }
+
+            return $out;
+        }
+
+        return array_map(fn ($v) => [$v, 1], self::isList($value) ? $value : [$value]);
+    }
+
+    /** Answers as conditions see them: a quantities map becomes the list of chosen values. */
+    private static function conditionAnswers(array $definition, array $answers): array
+    {
+        foreach (self::fieldsOf($definition) as ['field' => $field]) {
+            $v = $answers[$field['key']] ?? null;
+            if (self::kindOf($field) === 'quantities' && is_array($v) && ! self::isList($v)) {
+                $answers[$field['key']] = array_map('strval', array_keys($v));
+            }
+        }
+
+        return $answers;
+    }
+
+    /** Keeps chosen options that can be picked, with whole counts of at least 1, in option order. */
+    private static function cleanQuantities(array $field, mixed $value, callable $usable): ?array
+    {
+        if (is_array($value) && ! self::isList($value)) {
+            $given = [];
+            foreach ($value as $k => $n) {
+                $given[(string) $k] = $n;
+            }
+        } else {
+            $given = [];
+            foreach (self::isList($value) ? $value : (self::isEmpty($value) ? [] : [$value]) as $v) {
+                $given[self::str($v)] = 1;
+            }
+        }
+        $out = [];
+        foreach ($field['options'] ?? [] as $o) {
+            $k = self::str($o['value']);
+            if (! array_key_exists($k, $given) || ! $usable($k)) {
+                continue;
+            }
+            $n = (int) floor(self::num($given[$k]));
+            if ($n >= 1) {
+                $out[$k] = $n;
+            }
+        }
+
+        return $out ?: null;
+    }
+
+    /**
+     * Options linked to another product's variant are disabled while that variant is sold out,
+     * unless the option allows selling it anyway.
+     */
+    private static function linkedAvailability(array $definition, ?array $linked, array $out): array
+    {
+        if (! $linked) {
+            return $out;
+        }
+        foreach (self::fieldsOf($definition) as ['field' => $field]) {
+            foreach ($field['options'] ?? [] as $o) {
+                $l = ! empty($o['linked_variant_id']) ? ($linked[$o['linked_variant_id']] ?? null) : null;
+                if (! $l || ($l['available'] ?? true) !== false || ! empty($o['allow_sold_out'])) {
+                    continue;
+                }
+                $out[$field['key']][self::str($o['value'])] = false;
+            }
+        }
+
+        return $out;
     }
 
     public static function cents(mixed $major): int
@@ -48,7 +133,7 @@ final class Engine
     public static function evaluate(array $definition, array $rawAnswers = [], array $context = []): array
     {
         $quantity = max(1, (int) floor(self::num($context['quantity'] ?? 1)) ?: 1);
-        $ctx = ['quantity' => $quantity, 'country' => $context['country'] ?? null];
+        $ctx = ['quantity' => $quantity, 'country' => $context['country'] ?? null, 'linked' => $context['linked'] ?? null];
         $raw = $rawAnswers;
         $answers = $raw;
         $variants = $context['variants'] ?? null;
@@ -61,13 +146,13 @@ final class Engine
                 if (($rule['enabled'] ?? true) === false) {
                     continue;
                 }
-                if (self::matches($rule['conditions'] ?? null, $answers, $ctx)) {
+                if (self::matches($rule['conditions'] ?? null, self::conditionAnswers($definition, $answers), $ctx)) {
                     foreach ($rule['actions'] ?? [] as $action) {
                         self::applyAction($state, $action);
                     }
                 }
             }
-            $availability = self::variantAvailability($definition, $answers, $variants);
+            $availability = self::linkedAvailability($definition, $ctx['linked'], self::variantAvailability($definition, $answers, $variants));
             $next = self::clean($definition, $raw, $state, $availability);
             if (self::same($next, $answers)) {
                 $answers = $next;
@@ -140,6 +225,21 @@ final class Engine
             'price' => $price,
             'layers' => self::layersOf($definition, $answers, $state),
         ];
+    }
+
+    /** @return list<string> every variant GID that an option is linked to (add-on products) */
+    public static function linkedVariantIds(array $definition): array
+    {
+        $ids = [];
+        foreach (self::fieldsOf($definition) as ['field' => $field]) {
+            foreach ($field['options'] ?? [] as $o) {
+                if (! empty($o['linked_variant_id'])) {
+                    $ids[] = (string) $o['linked_variant_id'];
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return list<array{step:array,field:array}> */
@@ -386,6 +486,8 @@ final class Engine
                     if ($value === []) {
                         $value = null;
                     }
+                } elseif ($type === 'quantities') {
+                    $value = self::cleanQuantities($field, $value, fn ($v) => self::optionUsable($fs, $v) && ! $byStock($v));
                 }
                 if (self::isEmpty($value)) {
                     $def = $fs['default'];
@@ -403,6 +505,9 @@ final class Engine
                         }
                         if (in_array($type, self::MULTI_TYPES, true)) {
                             $def = array_values(array_filter(self::isList($def) ? $def : [$def], fn ($v) => self::optionUsable($fs, $v)));
+                        }
+                        if ($type === 'quantities') {
+                            $def = self::cleanQuantities($field, $def, fn ($v) => self::optionUsable($fs, $v) && ! $byStock($v));
                         }
                     }
                     $value = self::isEmpty($def) ? null : $def;
@@ -568,6 +673,20 @@ final class Engine
                 }
             }
         }
+        if ($type === 'quantities') {
+            $counts = self::picks($field, $value);
+            $max = $field['quantity']['max'] ?? null;
+            if ($max !== null && array_filter($counts, fn ($c) => $c[1] > $max)) {
+                $errors[] = ['field' => $key, 'code' => 'max_quantity'];
+            }
+            $total = array_sum(array_column($counts, 1));
+            if (isset($v['min_choices']) && $total < $v['min_choices']) {
+                $errors[] = ['field' => $key, 'code' => 'min_choices'];
+            }
+            if (isset($v['max_choices']) && $total > $v['max_choices']) {
+                $errors[] = ['field' => $key, 'code' => 'max_choices'];
+            }
+        }
         if (in_array($type, self::MULTI_TYPES, true)) {
             $n = self::isList($value) ? count($value) : 1;
             if (isset($v['min_choices']) && $n < $v['min_choices']) {
@@ -597,11 +716,13 @@ final class Engine
                 $n = (float) self::charCount($value, true);
             } elseif (in_array($type, self::MULTI_TYPES, true)) {
                 $n = (float) (self::isList($value) ? count($value) : 0);
+            } elseif ($type === 'quantities') {
+                $n = (float) array_sum(array_column(self::picks($field, $value), 1));
             } elseif (in_array($type, self::CHOICE_TYPES, true)) {
                 $n = self::num($value);
             }
             $vars[$field['key']] = $n;
-            $selected = array_map([self::class, 'str'], self::isList($value) ? $value : (self::isEmpty($value) ? [] : [$value]));
+            $selected = array_map(fn ($p) => self::str($p[0]), self::picks($field, $value));
             foreach ($field['options'] ?? [] as $o) {
                 if (in_array(self::str($o['value']), $selected, true)) {
                     $vars = array_merge($vars, $o['vars'] ?? []);
@@ -624,6 +745,19 @@ final class Engine
                 return ['cents' => self::cents($rule['amount'] ?? 0), 'percent' => 0.0];
             case 'percent':
                 return ['cents' => 0, 'percent' => self::num($rule['percent'] ?? 0)];
+            case 'product':
+                // The linked variant's live Shopify price, with an optional discount; the snapshot taken
+                // when the product was picked is used when live prices are not available.
+                $id = $ctx['option']['linked_variant_id'] ?? null;
+                $live = $id ? ($ctx['linked'][$id] ?? null) : null;
+                $c = $live !== null && isset($live['price_cents']) ? (int) round(self::num($live['price_cents'])) : (int) round(self::num($rule['snapshot_cents'] ?? 0));
+                if (($rule['adjust'] ?? null) === 'percent_off') {
+                    $c = (int) Formula::roundHalfUp($c * (1 - self::num($rule['value'] ?? 0) / 100));
+                } elseif (($rule['adjust'] ?? null) === 'fixed_off') {
+                    $c -= self::cents($rule['value'] ?? 0);
+                }
+
+                return ['cents' => max(0, $c), 'percent' => 0.0];
             case 'per_unit':
                 $units = ($rule['basis'] ?? null) === 'area' ? self::dims($value)['area'] : self::num($value);
                 $divisor = self::num($rule['divisor'] ?? 0) ?: 1.0;
@@ -693,7 +827,7 @@ final class Engine
         $options = 0;
         $percent = 0.0;
         $components = [];
-        $priceCtx = ['definition' => $definition, 'answers' => $answers, 'quantity' => $quantity];
+        $priceCtx = ['definition' => $definition, 'answers' => $answers, 'quantity' => $quantity, 'linked' => $ctx['linked'] ?? null];
         $priceCtx['vars'] = self::formulaVars($definition, $answers, ['base' => $base / 100, 'quantity' => $quantity, 'options' => 0, 'subtotal' => 0]);
 
         $priceField = function (array $field, mixed $value, string $label, array $scope) use (&$options, &$percent, &$lines, &$components, &$errors, $priceCtx): void {
@@ -711,15 +845,19 @@ final class Engine
             if (! empty($field['price_rule'])) {
                 $add(self::ruleAmount($field['price_rule'], $field, $value, $scoped, $errors), $label);
             }
-            $selected = array_map([self::class, 'str'], self::isList($value) ? $value : (self::isEmpty($value) ? [] : [$value]));
+            $counts = [];
+            foreach (self::picks($field, $value) as [$v, $n]) {
+                $counts[self::str($v)] = $n;
+            }
             foreach ($field['options'] ?? [] as $o) {
-                if (! in_array(self::str($o['value']), $selected, true)) {
+                $n = $counts[self::str($o['value'])] ?? 0;
+                if (! $n) {
                     continue;
                 }
-                $r = self::ruleAmount($o['price_rule'] ?? null, $field, $value, $scoped, $errors);
-                $add($r, $label.' · '.self::str($o['label'] ?? $o['value']));
+                $r = self::ruleAmount($o['price_rule'] ?? null, $field, $value, ['option' => $o] + $scoped, $errors);
+                $add(['cents' => $r['cents'] * $n, 'percent' => $r['percent']], $label.' · '.self::str($o['label'] ?? $o['value']).($n > 1 ? ' × '.$n : ''));
                 if (! empty($o['linked_variant_id'])) {
-                    $components[] = ['variant_id' => $o['linked_variant_id'], 'cents' => $r['cents'], 'quantity' => 1];
+                    $components[] = ['variant_id' => $o['linked_variant_id'], 'cents' => $r['cents'], 'quantity' => $n];
                 }
             }
         };
@@ -751,7 +889,7 @@ final class Engine
         }
 
         foreach ($definition['price_rules'] ?? [] as $rule) {
-            if (! self::matches($rule['when'] ?? null, $answers, $ctx)) {
+            if (! self::matches($rule['when'] ?? null, self::conditionAnswers($definition, $answers), $ctx)) {
                 continue;
             }
             $r = self::ruleAmount($rule, null, null, $priceCtx, $errors);
@@ -809,7 +947,7 @@ final class Engine
     {
         $out = [];
         foreach ($definition['layers'] ?? [] as $l) {
-            if (! self::matches($l['when'] ?? null, $answers)) {
+            if (! self::matches($l['when'] ?? null, self::conditionAnswers($definition, $answers))) {
                 continue;
             }
             if (($l['type'] ?? 'image') === 'text') {

@@ -177,7 +177,8 @@ class PlanLimits
         $check('options', $s['options'], 'options in one field');
         $check('rules', $s['rules'], 'rules');
 
-        foreach (array_diff($s['pricing_types'], $this->feature('pricing_types', [])) as $type) {
+        // Charging a linked product's own price is part of every plan.
+        foreach (array_diff($s['pricing_types'], [...$this->feature('pricing_types', []), 'product']) as $type) {
             $out[] = ['code' => 'pricing_'.$type, 'message' => str_replace('_', ' ', ucfirst($type)).' pricing is not included in your plan.', 'upgrade' => true];
         }
         if (($s['nested'] || $s['repeatable']) && ! $this->feature('nested_steps', false)) {

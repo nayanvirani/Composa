@@ -230,10 +230,18 @@ function FieldCard({ field, index, count, allKeys, limits, allowed, tables, onCh
                     {picker && (
                         <BlockStack gap="200">
                             <Text variant="bodySm" tone="subdued">Shoppers choose from the products you add below. Each one is linked to its Shopify variant, so inventory is tracked and it reaches checkout as its own line in the bundle.</Text>
-                            <Checkbox label="Shoppers can choose several" checked={!!field.multiple} onChange={(x) => onChange({ multiple: x })} />
+                            <Checkbox label="Shoppers can choose several" checked={!!field.multiple || !!field.quantity?.enabled} disabled={!!field.quantity?.enabled} onChange={(x) => onChange({ multiple: x })} />
+                            <Checkbox label="Shoppers choose a quantity of each product" checked={!!field.quantity?.enabled} onChange={(x) => onChange({ quantity: { ...(field.quantity || {}), enabled: x } })} helpText="Shows − / + on each product, e.g. 3 × charms or 2 × refills." />
                         </BlockStack>
                     )}
-                    {(field.type === 'checkbox' || (picker && field.multiple)) && (
+                    {picker && field.quantity?.enabled && (
+                        <FormLayout.Group condensed>
+                            <TextField label="Max per product" type="number" min={1} value={String(field.quantity?.max ?? '')} onChange={(x) => onChange({ quantity: { ...field.quantity, max: num(x) } })} placeholder="No limit" autoComplete="off" />
+                            <TextField label="Min total items" type="number" value={String(v.min_choices ?? '')} onChange={(x) => setV({ min_choices: num(x) })} autoComplete="off" />
+                            <TextField label="Max total items" type="number" value={String(v.max_choices ?? '')} onChange={(x) => setV({ max_choices: num(x) })} autoComplete="off" />
+                        </FormLayout.Group>
+                    )}
+                    {(field.type === 'checkbox' || (picker && field.multiple && !field.quantity?.enabled)) && (
                         <FormLayout.Group condensed>
                             <TextField label="Min choices" type="number" value={String(v.min_choices ?? '')} onChange={(x) => setV({ min_choices: num(x) })} autoComplete="off" />
                             <TextField label="Max choices" type="number" value={String(v.max_choices ?? '')} onChange={(x) => setV({ max_choices: num(x) })} autoComplete="off" />
@@ -289,6 +297,12 @@ export function priceLabel(rule) {
     if (rule.type === 'per_unit') return rule.amount + ' / unit';
     if (rule.type === 'table') return 'Table: ' + (rule.table || '?');
     if (rule.type === 'tiered') return 'Tiered';
+    if (rule.type === 'product') {
+        const base = 'Product price';
+        if (rule.adjust === 'percent_off') return base + ' −' + (rule.value || 0) + '%';
+        if (rule.adjust === 'fixed_off') return base + ' −' + Number(rule.value || 0).toFixed(2);
+        return base;
+    }
     return 'Formula';
 }
 
@@ -296,7 +310,23 @@ function OptionModal({ field, index, allowed, tables, product, onChange, onClose
     const o = field.options[index];
     const set = (patch) => onChange({ ...o, ...patch });
     const varsText = Object.entries(o.vars || {}).map(([k, v]) => `${k}=${v}`).join(', ');
-    const variants = product?.variants || [];
+    const linkProduct = async () => {
+        if (!window.shopify?.resourcePicker) return;
+        const selection = await window.shopify.resourcePicker({ type: 'product', multiple: false, filter: { variants: true, draft: false, archived: false } });
+        const picked = optionsFromPicker(selection || [])[0];
+        if (!picked) return;
+        set({
+            linked_variant_id: picked.linked_variant_id,
+            linked_label: picked.linked_label,
+            linked_price_cents: picked.linked_price_cents,
+            image: o.image || picked.image,
+            price_rule: o.price_rule?.type ? o.price_rule : picked.price_rule,
+        });
+    };
+    const unlink = () => {
+        const { linked_variant_id, linked_label, linked_price_cents, allow_sold_out, ...rest } = o;
+        onChange({ ...rest, price_rule: o.price_rule?.type === 'product' ? null : o.price_rule });
+    };
 
     return (
         <Modal open onClose={onClose} title={`Edit option · ${o.label || o.value}`} primaryAction={{ content: 'Done', onAction: onClose }}>
@@ -313,10 +343,27 @@ function OptionModal({ field, index, allowed, tables, product, onChange, onClose
                         <TextField label="Badge" value={o.badge || ''} onChange={(x) => set({ badge: x })} placeholder="e.g. Bestseller" autoComplete="off" />
                     </FormLayout.Group>
                     <ImageField label="Image" value={o.image} onChange={(x) => set({ image: x })} />
-                    {!field.variant_option && <PriceRuleEditor rule={o.price_rule} onChange={(r) => set({ price_rule: r })} allowed={allowed} tables={tables} fieldType={field.type} />}
+                    {!field.variant_option && <PriceRuleEditor rule={o.price_rule} onChange={(r) => set({ price_rule: r })} allowed={allowed} tables={tables} fieldType={field.type} linkedPriceCents={o.linked_variant_id ? (o.linked_price_cents ?? o.price_rule?.snapshot_cents ?? 0) : undefined} />}
                     <TextField label="Formula variables" monospaced value={varsText} onChange={(x) => set({ vars: Object.fromEntries(x.split(',').map((p) => p.split('=').map((s) => s.trim())).filter(([k, val]) => /^[a-z_][a-z0-9_]*$/.test(k || '') && val !== undefined && !Number.isNaN(Number(val))).map(([k, val]) => [k, Number(val)])) })} placeholder="metal_rate=62.5" helpText="Numbers this option sets for price formulas." autoComplete="off" />
                     {!field.variant_option && (
-                        <Select label="Link to a stocked Shopify variant (tracks inventory)" value={o.linked_variant_id || ''} onChange={(x) => set({ linked_variant_id: x || null })} options={[{ label: 'Not linked', value: '' }, ...variants.map((v) => ({ label: v.title + (v.sku ? ' · ' + v.sku : ''), value: v.id }))]} helpText={variants.length ? 'From the base product. Linked options are added as cart components in Expand mode.' : 'Choose a base product to link its variants.'} />
+                        <BlockStack gap="200">
+                            <Text fontWeight="semibold">Linked product</Text>
+                            {o.linked_variant_id ? (
+                                <>
+                                    <InlineStack gap="200" blockAlign="center">
+                                        <Badge tone="info">{o.linked_label || 'Linked variant'}</Badge>
+                                        <Button size="slim" onClick={linkProduct}>Change</Button>
+                                        <Button size="slim" variant="plain" tone="critical" onClick={unlink}>Unlink</Button>
+                                    </InlineStack>
+                                    <Checkbox label="Allow choosing it when the product is sold out" checked={!!o.allow_sold_out} onChange={(x) => set({ allow_sold_out: x })} helpText="Off: the option is disabled while the product has no stock." />
+                                </>
+                            ) : (
+                                <InlineStack gap="200" blockAlign="center">
+                                    <Button size="slim" onClick={linkProduct}>Link to a product…</Button>
+                                    <Text variant="bodySm" tone="subdued">Any product in your store. It's added to the order as its own line, so inventory is tracked, and can use the product's live price.</Text>
+                                </InlineStack>
+                            )}
+                        </BlockStack>
                     )}
                     <InlineStack gap="400">
                         <Checkbox label="Default selection" checked={!!o.default} onChange={(x) => onChange({ ...o, default: x })} />

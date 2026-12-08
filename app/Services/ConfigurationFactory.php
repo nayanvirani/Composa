@@ -34,6 +34,7 @@ class ConfigurationFactory
             'quantity' => $quantity,
             'variants' => $hasVariantSteps && $product ? $this->catalog->engineVariants($product) : null,
             'country' => $country,
+            'linked' => ($ids = Engine::linkedVariantIds($definition)) ? $this->catalog->linkedVariants($shop, $ids) : null,
         ]);
 
         return ['configurator' => $configurator, 'product' => $product, 'result' => $result, 'base_variant' => $result['variant_id'] ? $this->catalog->variant($product, $result['variant_id']) : $baseVariant];
@@ -57,7 +58,10 @@ class ConfigurationFactory
         $id = 'cfg_'.Str::lower(Str::random(18));
         $price = (int) $result['price']['unit_cents'];
         $base = (int) $variant['price_cents'];
-        $components = $shop->cart_mode === 'expand' ? array_values(array_filter($result['price']['components'], fn ($c) => $c['cents'] > 0)) : [];
+        // Linked add-on products become their own lines inside the bundle at checkout (lineExpand), so
+        // Shopify tracks their inventory. Free add-ons are included too; only the discount fallback,
+        // which can't split lines, leaves them out.
+        $components = $shop->cart_mode === 'discount' ? [] : array_values($result['price']['components']);
         $signature = ConfigurationSigner::sign((string) $shop->ensureSigningSecret(), ConfigurationSigner::message($shop->domain, $id, $price, $base, $shop->currency, $components));
         $definition = $configurator->publishedVersion->definition;
         $summary = array_slice(SpecSheet::rows($definition, $result['answers'], onlySummary: true), 0, max(1, (int) $shop->setting('cart.summary_lines', 6)));

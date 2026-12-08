@@ -1,11 +1,15 @@
 // Twin of app/Services/ConfigurationSigner.php. Message:
-//   v1|{shop}|{config_id}|{price_cents}|{base_cents}|{CURRENCY}|{variantId:cents,...}
+//   v1|{shop}|{config_id}|{price_cents}|{base_cents}|{CURRENCY}|{variantId:cents[:qty],...}
+// (":qty" only when more than one unit of an add-on is included)
 import { hmacSha256Hex } from './sha256.js';
 
 export const numericId = (gid) => String(gid).split('/').pop();
 
 export function message(shop, configId, priceCents, baseCents, currency, components = []) {
-  const parts = components.map((c) => numericId(c.variant_id) + ':' + Math.trunc(Number(c.cents)));
+  const parts = components.map((c) => {
+    const qty = Math.trunc(Number(c.quantity ?? 1));
+    return numericId(c.variant_id) + ':' + Math.trunc(Number(c.cents)) + (qty !== 1 ? ':' + qty : '');
+  });
   return ['v1', shop, configId, priceCents, baseCents, String(currency).toUpperCase(), parts.join(',')].join('|');
 }
 
@@ -21,11 +25,11 @@ export function verify(secret, msg, signature) {
   return diff === 0;
 }
 
-/** "_lnk" line property → [{variant_id, cents}] */
+/** "_lnk" line property → [{variant_id, cents, quantity}]. Free add-ons (0 cents) are kept. */
 export function decodeComponents(value) {
   if (!value) return [];
-  return String(value).split(',').filter(Boolean).map((pair) => {
-    const [id, cents] = pair.split(':');
-    return { variant_id: id, cents: Number(cents) };
-  }).filter((c) => /^\d+$/.test(c.variant_id) && Number.isInteger(c.cents) && c.cents > 0);
+  return String(value).split(',').filter(Boolean).map((part) => {
+    const [id, cents, qty] = part.split(':');
+    return { variant_id: id, cents: Number(cents), quantity: qty === undefined ? 1 : Number(qty) };
+  }).filter((c) => /^\d+$/.test(c.variant_id) && Number.isInteger(c.cents) && c.cents >= 0 && Number.isInteger(c.quantity) && c.quantity >= 1);
 }

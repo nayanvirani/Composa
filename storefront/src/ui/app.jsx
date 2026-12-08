@@ -1,6 +1,6 @@
 import { Fragment, render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { evaluate } from '@engine';
+import { evaluate, kindOf } from '@engine';
 import { Field } from './fields.jsx';
 import { ERRORS, currencyInfo, engineVariants, formatMoney, numericId, proxy, tracker, translator } from './lib.js';
 
@@ -25,6 +25,9 @@ function displayValue(field, value, t) {
   if (Array.isArray(value)) return value.map((v) => displayValue(field, v, t)).join(', ');
   if (field.type === 'dimensions') return value.w + ' × ' + value.h + (field.unit ? ' ' + field.unit : '');
   if (field.type === 'file') return value.name;
+  if (kindOf(field) === 'quantities' && typeof value === 'object') {
+    return Object.entries(value).map(([v, n]) => displayValue(field, v, t) + (n > 1 ? ' × ' + n : '')).join(', ');
+  }
   const o = (field.options || []).find((x) => String(x.value) === String(value));
   return o ? t('option.' + field.key + '.' + o.value + '.label', o.label ?? String(o.value)) : String(value);
 }
@@ -60,6 +63,7 @@ function Configurator({ opts, onClose }) {
       quantity,
       variants,
       country: window.Shopify?.country,
+      linked: config.linked || null,
     }),
     [answers, quantity, variants],
   );
@@ -123,6 +127,13 @@ function Configurator({ opts, onClose }) {
     if (rule.type === 'fixed') return Number(rule.amount) ? (Number(rule.amount) > 0 ? '+' : '') + money(Math.round(Number(rule.amount) * 100)) : '';
     if (rule.type === 'percent') return Number(rule.percent) ? '+' + rule.percent + '%' : '';
     if (rule.type === 'per_char') return '+' + money(Math.round(Number(rule.amount) * 100)) + ' / char';
+    if (rule.type === 'product' && option) {
+      const live = config.linked?.[option.linked_variant_id];
+      let c = live && live.price_cents != null ? Number(live.price_cents) : Number(rule.snapshot_cents || 0);
+      if (rule.adjust === 'percent_off') c = Math.round(c * (1 - Number(rule.value || 0) / 100));
+      else if (rule.adjust === 'fixed_off') c -= Math.round(Number(rule.value || 0) * 100);
+      return c > 0 ? '+' + money(c) : t('ui.included');
+    }
     return '';
   };
 

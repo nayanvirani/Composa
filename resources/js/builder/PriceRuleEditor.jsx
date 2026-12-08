@@ -11,15 +11,31 @@ export const PRICE_TYPES = [
     { value: 'formula', label: 'Formula' },
 ];
 
-/** Edits one price rule ({type, …params}); disables types the plan doesn't include. */
-export default function PriceRuleEditor({ rule, onChange, allowed = [], tables = {}, label = 'Price rule', fieldType }) {
+const money = (c) => (Number(c || 0) / 100).toFixed(2);
+
+/**
+ * Edits one price rule ({type, …params}); disables types the plan doesn't include. Options linked to
+ * a product (linkedPriceCents set) can also charge that product's live Shopify price.
+ */
+export default function PriceRuleEditor({ rule, onChange, allowed = [], tables = {}, label = 'Price rule', fieldType, linkedPriceCents }) {
     const r = rule || {};
     const set = (patch) => onChange({ ...r, ...patch });
-    const options = PRICE_TYPES.map((t) => ({ ...t, disabled: t.value !== '' && !allowed.includes(t.value), label: t.label + (t.value && !allowed.includes(t.value) ? ' (upgrade)' : '') }));
+    const linked = linkedPriceCents != null;
+    const types = linked ? [PRICE_TYPES[0], { value: 'product', label: 'Product price (live from Shopify)' }, ...PRICE_TYPES.slice(1)] : PRICE_TYPES;
+    const options = types.map((t) => {
+        const ok = t.value === '' || t.value === 'product' || allowed.includes(t.value);
+        return { ...t, disabled: !ok, label: t.label + (ok ? '' : ' (upgrade)') };
+    });
 
     return (
         <BlockStack gap="200">
-            <Select label={label} value={r.type || ''} options={options} onChange={(type) => onChange(type ? { type } : null)} />
+            <Select label={label} value={r.type || ''} options={options} onChange={(type) => onChange(type ? (type === 'product' ? { type, snapshot_cents: linkedPriceCents } : { type }) : null)} />
+            {r.type === 'product' && (
+                <InlineGrid columns={2} gap="200">
+                    <Select label="Adjustment" value={r.adjust || ''} onChange={(v) => set({ adjust: v || undefined })} options={[{ label: 'Full product price', value: '' }, { label: 'Percent off', value: 'percent_off' }, { label: 'Amount off', value: 'fixed_off' }]} helpText={'Currently ' + money(linkedPriceCents ?? r.snapshot_cents) + ' in Shopify. Price changes there apply automatically.'} />
+                    {r.adjust && <TextField label={r.adjust === 'percent_off' ? 'Percent off' : 'Amount off'} type="number" step={0.01} suffix={r.adjust === 'percent_off' ? '%' : undefined} value={String(r.value ?? '')} onChange={(v) => set({ value: v === '' ? '' : Number(v) })} autoComplete="off" />}
+                </InlineGrid>
+            )}
             {r.type === 'fixed' && <TextField label="Amount" type="number" step={0.01} value={String(r.amount ?? '')} onChange={(v) => set({ amount: v === '' ? '' : Number(v) })} autoComplete="off" helpText="Negative amounts lower the price." />}
             {r.type === 'percent' && <TextField label="Percent" type="number" suffix="%" value={String(r.percent ?? '')} onChange={(v) => set({ percent: Number(v) })} autoComplete="off" />}
             {r.type === 'per_char' && (

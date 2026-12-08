@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Engine\Engine;
 use App\Models\Configurator;
 use App\Models\Shop;
 use App\Services\ProductCatalog;
@@ -27,6 +28,7 @@ class SyncProductChanges implements ShouldQueue
         }
         $gid = (string) ($this->product['admin_graphql_api_id'] ?? 'gid://shopify/Product/'.($this->product['id'] ?? ''));
         $catalog->forget($shop, $gid);
+        $this->refreshAddOns($shop, $catalog);
 
         $configurators = Configurator::query()->where('shop_id', $shop->id)->where('base_product_id', $gid)->with('draftVersion')->get();
         foreach ($configurators as $configurator) {
@@ -42,6 +44,24 @@ class SyncProductChanges implements ShouldQueue
             $display['variant_synced_at'] = now()->toIso8601String();
             unset($display['base_product_missing']);
             $configurator->forceFill(['display' => $display])->save();
+        }
+    }
+
+    /**
+     * Configurators that sell this product's variants as add-ons get fresh prices and stock on the
+     * storefront: the cached variants are dropped and the storefront data is republished.
+     */
+    private function refreshAddOns(Shop $shop, ProductCatalog $catalog): void
+    {
+        $variants = array_values(array_filter(array_map(fn ($v) => $v['admin_graphql_api_id'] ?? (isset($v['id']) ? 'gid://shopify/ProductVariant/'.$v['id'] : null), $this->product['variants'] ?? [])));
+        if (! $variants) {
+            return;
+        }
+        $catalog->forgetVariants($shop, $variants);
+        $used = Configurator::query()->where('shop_id', $shop->id)->where('status', 'published')->with('publishedVersion')->get()
+            ->contains(fn (Configurator $c) => (bool) array_intersect($variants, Engine::linkedVariantIds($c->publishedVersion?->definition ?? [])));
+        if ($used) {
+            SyncStorefrontMetafields::dispatch($shop->id);
         }
     }
 

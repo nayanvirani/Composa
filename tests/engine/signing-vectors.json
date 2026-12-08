@@ -16,7 +16,37 @@
     "price_cents": 42099,
     "base_cents": 15000,
     "currency": "EUR",
-    "components": [ { "variant_id": "gid://shopify/ProductVariant/4711", "cents": 78000 }, { "variant_id": "99", "cents": 1250 } ],
+    "components": [
+      {
+        "variant_id": "gid://shopify/ProductVariant/4711",
+        "cents": 78000
+      },
+      {
+        "variant_id": "99",
+        "cents": 1250
+      }
+    ],
     "message": "v1|woodcraft-co.myshopify.com|cfg_b2c3|42099|15000|EUR|4711:78000,99:1250"
+  },
+  {
+    "secret": "qty-secret",
+    "shop": "maison-oro.myshopify.com",
+    "config_id": "cfg_qty",
+    "price_cents": 58000,
+    "base_cents": 10000,
+    "currency": "USD",
+    "components": [
+      {
+        "variant_id": "gid://shopify/ProductVariant/101",
+        "cents": 1250,
+        "quantity": 2
+      },
+      {
+        "variant_id": "102",
+        "cents": 1800,
+        "quantity": 1
+      }
+    ],
+    "message": "v1|maison-oro.myshopify.com|cfg_qty|58000|10000|USD|101:1250:2,102:1800"
   }
 ]

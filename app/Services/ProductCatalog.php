@@ -65,6 +65,49 @@ class ProductCatalog
         Cache::forget($this->key($shop, $gid));
     }
 
+    /**
+     * Live price (shop currency, cents) and stock for variants that options are linked to, keyed by
+     * variant GID: {price_cents, available}. Cached for a minute; refreshed by products/update.
+     *
+     * @param  list<string>  $gids
+     * @return array<string,array{price_cents:int,available:bool}>
+     */
+    public function linkedVariants(Shop $shop, array $gids): array
+    {
+        $gids = array_values(array_unique(array_filter($gids)));
+        $out = [];
+        $missing = [];
+        foreach ($gids as $gid) {
+            $hit = Cache::get($this->variantKey($shop, $gid));
+            $hit === null ? $missing[] = $gid : $out[$gid] = $hit;
+        }
+        foreach (array_chunk($missing, 100) as $chunk) {
+            $nodes = AdminApi::for($shop)->query('query($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id price availableForSale } } }', ['ids' => $chunk])['nodes'] ?? [];
+            foreach ($nodes as $node) {
+                if (empty($node['id'])) {
+                    continue;
+                }
+                $row = ['price_cents' => (int) round((float) $node['price'] * 100), 'available' => (bool) $node['availableForSale']];
+                Cache::put($this->variantKey($shop, $node['id']), $row, 60);
+                $out[$node['id']] = $row;
+            }
+            // Deleted variants come back as null: treat them as sold out.
+            foreach ($chunk as $gid) {
+                $out[$gid] ??= ['price_cents' => 0, 'available' => false];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param list<string> $gids */
+    public function forgetVariants(Shop $shop, array $gids): void
+    {
+        foreach ($gids as $gid) {
+            Cache::forget($this->variantKey($shop, $gid));
+        }
+    }
+
     /** Variants in the shape the engine expects. */
     public function engineVariants(?array $product): array
     {
@@ -119,6 +162,11 @@ class ProductCatalog
         $search = $field.":'".str_replace("'", "\\'", $id)."'";
 
         return (int) ($api->query('query($q: String!) { productsCount(query: $q) { count } }', ['q' => $search])['productsCount']['count'] ?? 0);
+    }
+
+    private function variantKey(Shop $shop, string $gid): string
+    {
+        return 'variant:'.$shop->id.':'.md5($gid);
     }
 
     private function key(Shop $shop, string $gid): string

@@ -32,7 +32,8 @@ test('messages match the shared vectors', () => {
 });
 
 test('decodes linked components and drops junk', () => {
-  assert.deepEqual(decodeComponents('4711:78000,99:1250'), [{ variant_id: '4711', cents: 78000 }, { variant_id: '99', cents: 1250 }]);
-  assert.deepEqual(decodeComponents('x:1,5:-3,6:1.5,,7:10'), [{ variant_id: '7', cents: 10 }]);
+  assert.deepEqual(decodeComponents('4711:78000,99:1250'), [{ variant_id: '4711', cents: 78000, quantity: 1 }, { variant_id: '99', cents: 1250, quantity: 1 }]);
+  assert.deepEqual(decodeComponents('x:1,5:-3,6:1.5,,7:10,8:5:0,9:5:1.5'), [{ variant_id: '7', cents: 10, quantity: 1 }]);
+  assert.deepEqual(decodeComponents('101:1250:2,102:0'), [{ variant_id: '101', cents: 1250, quantity: 2 }, { variant_id: '102', cents: 0, quantity: 1 }]);
   assert.deepEqual(decodeComponents(null), []);
 });

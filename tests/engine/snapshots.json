@@ -800,6 +800,243 @@
     },
     "layers": []
   },
+  "commerce.json :: add-on products: live prices, % off, quantity per product, condition on chosen add-ons": {
+    "answers": {
+      "charm": {
+        "101": 2,
+        "102": 1
+      }
+    },
+    "visible_steps": [
+      "s1"
+    ],
+    "fields": {
+      "charm": {
+        "visible": true,
+        "required": false,
+        "options": {
+          "101": {
+            "visible": true,
+            "disabled": false
+          },
+          "102": {
+            "visible": true,
+            "disabled": false
+          }
+        }
+      }
+    },
+    "errors": [],
+    "valid": true,
+    "variant_id": null,
+    "price": {
+      "base_cents": 1000,
+      "options_cents": 4800,
+      "markup_percent": 0,
+      "formula_cents": 0,
+      "unit_cents": 5800,
+      "total_cents": 5800,
+      "lines": [
+        {
+          "label": "Base",
+          "cents": 1000
+        },
+        {
+          "label": "charm · Heart charm × 2",
+          "cents": 2500
+        },
+        {
+          "label": "charm · Star charm",
+          "cents": 1800
+        },
+        {
+          "label": "Gift wrap",
+          "cents": 500
+        }
+      ],
+      "components": [
+        {
+          "variant_id": "gid://shopify/ProductVariant/101",
+          "cents": 1250,
+          "quantity": 2
+        },
+        {
+          "variant_id": "gid://shopify/ProductVariant/102",
+          "cents": 1800,
+          "quantity": 1
+        }
+      ]
+    },
+    "layers": []
+  },
+  "commerce.json :: add-on products: a sold-out product is disabled and dropped from the answer": {
+    "answers": {
+      "charm": {
+        "101": 1
+      }
+    },
+    "visible_steps": [
+      "s1"
+    ],
+    "fields": {
+      "charm": {
+        "visible": true,
+        "required": false,
+        "options": {
+          "101": {
+            "visible": true,
+            "disabled": false
+          },
+          "102": {
+            "visible": true,
+            "disabled": true
+          }
+        }
+      }
+    },
+    "errors": [],
+    "valid": true,
+    "variant_id": null,
+    "price": {
+      "base_cents": 1000,
+      "options_cents": 1250,
+      "markup_percent": 0,
+      "formula_cents": 0,
+      "unit_cents": 2250,
+      "total_cents": 2250,
+      "lines": [
+        {
+          "label": "Base",
+          "cents": 1000
+        },
+        {
+          "label": "charm · Heart charm",
+          "cents": 1250
+        }
+      ],
+      "components": [
+        {
+          "variant_id": "gid://shopify/ProductVariant/101",
+          "cents": 1250,
+          "quantity": 1
+        }
+      ]
+    },
+    "layers": []
+  },
+  "commerce.json :: add-on products: more than the per-product maximum is an error": {
+    "answers": {
+      "charm": {
+        "101": 5
+      }
+    },
+    "visible_steps": [
+      "s1"
+    ],
+    "fields": {
+      "charm": {
+        "visible": true,
+        "required": false,
+        "options": {
+          "101": {
+            "visible": true,
+            "disabled": false
+          },
+          "102": {
+            "visible": true,
+            "disabled": false
+          }
+        }
+      }
+    },
+    "errors": [
+      {
+        "field": "charm",
+        "code": "max_quantity"
+      }
+    ],
+    "valid": false,
+    "variant_id": null,
+    "price": {
+      "base_cents": 1000,
+      "options_cents": 6250,
+      "markup_percent": 0,
+      "formula_cents": 0,
+      "unit_cents": 7250,
+      "total_cents": 7250,
+      "lines": [
+        {
+          "label": "Base",
+          "cents": 1000
+        },
+        {
+          "label": "charm · Heart charm × 5",
+          "cents": 6250
+        }
+      ],
+      "components": [
+        {
+          "variant_id": "gid://shopify/ProductVariant/101",
+          "cents": 1250,
+          "quantity": 5
+        }
+      ]
+    },
+    "layers": []
+  },
+  "commerce.json :: add-on products: without live prices the snapshot price is used": {
+    "answers": {
+      "charm": "101"
+    },
+    "visible_steps": [
+      "s1"
+    ],
+    "fields": {
+      "charm": {
+        "visible": true,
+        "required": true,
+        "options": {
+          "101": {
+            "visible": true,
+            "disabled": false
+          },
+          "102": {
+            "visible": true,
+            "disabled": false
+          }
+        }
+      }
+    },
+    "errors": [],
+    "valid": true,
+    "variant_id": null,
+    "price": {
+      "base_cents": 1000,
+      "options_cents": 1000,
+      "markup_percent": 0,
+      "formula_cents": 0,
+      "unit_cents": 2000,
+      "total_cents": 2000,
+      "lines": [
+        {
+          "label": "Base",
+          "cents": 1000
+        },
+        {
+          "label": "charm · Heart charm",
+          "cents": 1000
+        }
+      ],
+      "components": [
+        {
+          "variant_id": "gid://shopify/ProductVariant/101",
+          "cents": 1000,
+          "quantity": 1
+        }
+      ]
+    },
+    "layers": []
+  },
   "jewelry.json :: ring: fixed options, carat x clarity table, per-character engraving": {
     "answers": {
       "shape": "oval",

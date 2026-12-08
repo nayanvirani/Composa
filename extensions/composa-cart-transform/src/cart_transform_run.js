@@ -1,7 +1,9 @@
 // Composa Cart Transform. For every cart line carrying a Composa configuration it checks the HMAC
 // signature written by the app server and, only if it matches, sets the configured price:
+//   linked add-on products → lineExpand into the line's own variant plus each add-on variant with
+//                            its quantity, so Shopify tracks the add-ons' inventory (all plans)
 //   update  → lineUpdate (Shopify Plus and development stores)
-//   expand  → lineExpand into the line's own variant, plus linked add-on variants (all plans)
+//   expand  → lineExpand into the line's own variant (all plans)
 //   discount→ no operation; the Composa discount function lowers the price instead
 // Unsigned or tampered lines are left at the variant's normal price.
 import { decodeComponents, message, verify } from './signature.js';
@@ -34,7 +36,7 @@ export function cartTransformRun(input) {
     const currency = attr(line, 'currency');
     if (price === null || base === null || !currency) continue;
 
-    const components = config.mode === 'expand' ? decodeComponents(attr(line, 'linked')) : [];
+    const components = decodeComponents(attr(line, 'linked'));
     const msg = message(config.shop, configId, price, base, currency, components);
     if (!verify(config.secret, msg, attr(line, 'signature'))) continue;
 
@@ -44,20 +46,20 @@ export function cartTransformRun(input) {
     if (title) extras.title = title.slice(0, 255);
     if (image && /^https:\/\//.test(image)) extras.image = { url: image };
 
-    if (config.mode === 'update') {
+    if (config.mode === 'update' && !components.length) {
       operations.push({
         lineUpdate: { cartLineId: line.id, price: { adjustment: { fixedPricePerUnit: { amount: amount(price, rate) } } }, ...extras },
       });
       continue;
     }
 
-    const linked = components.reduce((sum, c) => sum + c.cents, 0);
+    const linked = components.reduce((sum, c) => sum + c.cents * c.quantity, 0);
     if (linked > price) continue;
     const items = [
       { merchandiseId: line.merchandise.id, quantity: 1, price: { adjustment: { fixedPricePerUnit: { amount: amount(price - linked, rate) } } } },
       ...components.map((c) => ({
         merchandiseId: 'gid://shopify/ProductVariant/' + c.variant_id,
-        quantity: 1,
+        quantity: c.quantity,
         price: { adjustment: { fixedPricePerUnit: { amount: amount(c.cents, rate) } } },
       })),
     ];

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Engine\Engine;
 use App\Models\Configurator;
 use App\Models\Shop;
 use App\Shopify\AdminApi;
@@ -59,7 +60,27 @@ class StorefrontPublisher
             'base_variant_id' => $c->base_variant_id,
             'display' => $c->display ?? [],
             'definition' => self::publicDefinition($definition),
+            'linked' => self::linked($c, $definition),
         ];
+    }
+
+    /**
+     * Live price and stock of add-on products, so the storefront shows current prices and disables
+     * sold-out add-ons. Refreshed when a linked product changes; the server re-checks at add to cart.
+     */
+    private static function linked(Configurator $c, array $definition): object
+    {
+        $ids = Engine::linkedVariantIds($definition);
+        if (! $ids || ! $c->shop) {
+            return (object) [];
+        }
+        try {
+            return (object) app(ProductCatalog::class)->linkedVariants($c->shop, $ids);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return (object) [];
+        }
     }
 
     /** Strips merchant-only fields (SKU codes, internal notes) before the definition goes public. */

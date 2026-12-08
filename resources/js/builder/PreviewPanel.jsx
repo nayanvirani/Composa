@@ -15,8 +15,13 @@ export default function PreviewPanel({ definition, basePriceCents, variants, cur
     const steps = (definition.steps || []).filter((s) => result.visible_steps.includes(s.key));
     const step = steps[Math.min(stepIndex, steps.length - 1)];
 
-    const pick = (field, value) => {
-        if (kindOf(field) === 'checkbox') {
+    const pick = (field, value, delta = 1) => {
+        if (kindOf(field) === 'quantities') {
+            const cur = { ...(answers[field.key] && typeof answers[field.key] === 'object' && !Array.isArray(answers[field.key]) ? answers[field.key] : {}) };
+            const n = Math.max(0, (cur[value] || 0) + delta);
+            if (n) cur[value] = n; else delete cur[value];
+            setAnswers({ ...answers, [field.key]: cur });
+        } else if (kindOf(field) === 'checkbox') {
             const cur = Array.isArray(answers[field.key]) ? answers[field.key] : [];
             setAnswers({ ...answers, [field.key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] });
         } else setAnswers({ ...answers, [field.key]: value });
@@ -54,7 +59,24 @@ export default function PreviewPanel({ definition, basePriceCents, variants, cur
                             {step?.fields?.filter((f) => result.fields[f.key]?.visible).map((f) => (
                                 <BlockStack key={f.key} gap="100">
                                     <Text variant="bodySm" fontWeight="semibold">{f.label}{result.fields[f.key]?.required ? ' *' : ''}</Text>
-                                    {f.options?.length ? (
+                                    {kindOf(f) === 'quantities' && f.options?.length ? (
+                                        <BlockStack gap="100">
+                                            {f.options.filter((o) => result.fields[f.key]?.options[String(o.value)]?.visible !== false).map((o) => {
+                                                const state = result.fields[f.key]?.options[String(o.value)] || {};
+                                                const count = result.answers[f.key]?.[String(o.value)] || 0;
+                                                return (
+                                                    <InlineStack key={o.value} align="space-between" blockAlign="center" gap="100">
+                                                        <Text variant="bodySm" tone={state.disabled ? 'subdued' : undefined}>{o.label}{state.disabled ? ' (sold out)' : ''}</Text>
+                                                        <ButtonGroup variant="segmented">
+                                                            <Button size="micro" disabled={!count} onClick={() => pick(f, String(o.value), -1)}>−</Button>
+                                                            <Button size="micro" disabled>{String(count)}</Button>
+                                                            <Button size="micro" disabled={state.disabled} onClick={() => pick(f, String(o.value), 1)}>+</Button>
+                                                        </ButtonGroup>
+                                                    </InlineStack>
+                                                );
+                                            })}
+                                        </BlockStack>
+                                    ) : f.options?.length ? (
                                         <InlineStack gap="100">
                                             {f.options.filter((o) => result.fields[f.key]?.options[String(o.value)]?.visible !== false).map((o) => {
                                                 const state = result.fields[f.key]?.options[String(o.value)] || {};

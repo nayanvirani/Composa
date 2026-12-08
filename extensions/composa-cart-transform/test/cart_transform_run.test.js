@@ -67,3 +67,40 @@ test('non-https images are not passed to checkout', () => {
   const out = cartTransformRun(input('update', [line({ img: 'javascript:alert(1)' })]));
   assert.equal(out.operations[0].lineUpdate.image, undefined);
 });
+
+function linkedLine(price, components, opts = {}) {
+  const enc = components.map((c) => c.variant_id + ':' + c.cents + (c.quantity !== 1 ? ':' + c.quantity : '')).join(',');
+  const l = line({ price, ...opts });
+  l.signature = { value: sign(SECRET, message(SHOP, 'cfg_1', price, 95000, 'USD', components)) };
+  l.linked = { value: opts.tamperLinked || enc };
+  return l;
+}
+
+test('add-on quantities expand into that many units of the add-on variant', () => {
+  const comps = [{ variant_id: '101', cents: 1250, quantity: 2 }, { variant_id: '102', cents: 1800, quantity: 1 }];
+  const out = cartTransformRun(input('expand', [linkedLine(100000, comps)]));
+  const items = out.operations[0].lineExpand.expandedCartItems;
+  assert.deepEqual(items.map((i) => [i.merchandiseId, i.quantity, i.price.adjustment.fixedPricePerUnit.amount]), [
+    ['gid://shopify/ProductVariant/500', 1, '957.00'],
+    ['gid://shopify/ProductVariant/101', 2, '12.50'],
+    ['gid://shopify/ProductVariant/102', 1, '18.00'],
+  ]);
+});
+
+test('free add-ons stay in the bundle at zero', () => {
+  const out = cartTransformRun(input('expand', [linkedLine(50000, [{ variant_id: '101', cents: 0, quantity: 1 }])]));
+  const items = out.operations[0].lineExpand.expandedCartItems;
+  assert.deepEqual(items.map((i) => i.price.adjustment.fixedPricePerUnit.amount), ['500.00', '0.00']);
+});
+
+test('update-mode stores also expand when there are add-on products', () => {
+  const out = cartTransformRun(input('update', [linkedLine(60000, [{ variant_id: '101', cents: 1000, quantity: 3 }])]));
+  assert.ok(out.operations[0].lineExpand, 'expected lineExpand');
+  assert.equal(out.operations[0].lineExpand.expandedCartItems[1].quantity, 3);
+});
+
+test('add-on quantities can not be raised after signing', () => {
+  const comps = [{ variant_id: '101', cents: 1250, quantity: 2 }];
+  const out = cartTransformRun(input('expand', [linkedLine(100000, comps, { tamperLinked: '101:1250:9' })]));
+  assert.deepEqual(out.operations, []);
+});

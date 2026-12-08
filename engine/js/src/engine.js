@@ -11,10 +11,44 @@ const MAX_PASSES = 5;
 const CHOICE_TYPES = ['image_tiles', 'swatch', 'buttons', 'dropdown', 'radio'];
 const MULTI_TYPES = ['checkbox'];
 
-/** How a field behaves: a product picker is a single choice, or a multi-select when it allows several. */
+/**
+ * How a field behaves. A product picker is a single choice, a multi-select when it allows several,
+ * or a quantities map ({value: count}) when shoppers choose how many of each product.
+ */
 export function kindOf(field) {
-  if (field.type === 'product_picker') return field.multiple ? 'checkbox' : 'radio';
+  if (field.type === 'product_picker') return field.quantity?.enabled ? 'quantities' : field.multiple ? 'checkbox' : 'radio';
   return field.type;
+}
+
+const isMap = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
+
+/** A field answer as [[value, count], ...]: one per selected option. */
+function picks(field, value) {
+  if (isEmpty(value)) return [];
+  if (kindOf(field) === 'quantities' && isMap(value)) return Object.keys(value).map((k) => [k, Math.floor(toNumber(value[k]))]);
+  return (Array.isArray(value) ? value : [value]).map((v) => [v, 1]);
+}
+
+/** Answers as conditions see them: a quantities map becomes the list of chosen values. */
+function conditionAnswers(definition, answers) {
+  const out = { ...answers };
+  for (const { field } of fieldsOf(definition)) {
+    if (kindOf(field) === 'quantities' && isMap(out[field.key])) out[field.key] = Object.keys(out[field.key]);
+  }
+  return out;
+}
+
+/** Keeps chosen options that can be picked, with whole counts of at least 1, in option order. */
+function cleanQuantities(field, value, usable) {
+  const given = isMap(value) ? value : Object.fromEntries((Array.isArray(value) ? value : isEmpty(value) ? [] : [value]).map((v) => [String(v), 1]));
+  const out = {};
+  for (const o of field.options || []) {
+    const k = String(o.value);
+    if (!own(given, k) || !usable(k)) continue;
+    const n = Math.floor(toNumber(given[k]));
+    if (n >= 1) out[k] = n;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
@@ -148,6 +182,8 @@ function clean(definition, raw, state, availability) {
       } else if (MULTI_TYPES.includes(kindOf(field))) {
         value = Array.isArray(value) ? value.filter((v) => optionUsable(fs, v)) : isEmpty(value) ? undefined : [value].filter((v) => optionUsable(fs, v));
         if (value && !value.length) value = undefined;
+      } else if (kindOf(field) === 'quantities') {
+        value = cleanQuantities(field, value, (v) => optionUsable(fs, v) && !disabledByStock(v));
       }
       if (isEmpty(value)) {
         let def = fs.default;
@@ -158,6 +194,7 @@ function clean(definition, raw, state, availability) {
         if (!isEmpty(def)) {
           if (CHOICE_TYPES.includes(kindOf(field)) && (!optionUsable(fs, def) || disabledByStock(def))) def = undefined;
           if (MULTI_TYPES.includes(kindOf(field))) def = (Array.isArray(def) ? def : [def]).filter((v) => optionUsable(fs, v));
+          if (kindOf(field) === 'quantities') def = cleanQuantities(field, def, (v) => optionUsable(fs, v) && !disabledByStock(v));
         }
         value = isEmpty(def) ? undefined : def;
       }
@@ -196,6 +233,21 @@ function variantAvailability(definition, answers, variants) {
         && earlier.every(({ field: g }) => isEmpty(answers[g.key]) || String(v.options?.[g.variant_option]) === String(answers[g.key])));
     }
   });
+  return out;
+}
+
+// Options linked to another product's variant are disabled while that variant is sold out,
+// unless the option allows selling it anyway.
+function linkedAvailability(definition, linked, out) {
+  if (!linked) return out;
+  for (const { field } of fieldsOf(definition)) {
+    for (const o of field.options || []) {
+      const l = o.linked_variant_id ? linked[o.linked_variant_id] : null;
+      if (!l || l.available !== false || o.allow_sold_out) continue;
+      if (!out[field.key]) out[field.key] = {};
+      out[field.key][String(o.value)] = false;
+    }
+  }
   return out;
 }
 
@@ -239,6 +291,14 @@ function validateField(field, fs, value, prefix, errors) {
       if (v['max_' + side] != null && d[side] > v['max_' + side]) errors.push({ field: key, code: 'max_' + side });
     }
   }
+  if (kindOf(field) === 'quantities') {
+    const counts = picks(field, value);
+    const max = field.quantity?.max;
+    if (max != null && counts.some(([, n]) => n > max)) errors.push({ field: key, code: 'max_quantity' });
+    const total = counts.reduce((a, [, n]) => a + n, 0);
+    if (v.min_choices != null && total < v.min_choices) errors.push({ field: key, code: 'min_choices' });
+    if (v.max_choices != null && total > v.max_choices) errors.push({ field: key, code: 'max_choices' });
+  }
   if (MULTI_TYPES.includes(kindOf(field))) {
     const n = Array.isArray(value) ? value.length : 1;
     if (v.min_choices != null && n < v.min_choices) errors.push({ field: key, code: 'min_choices' });
@@ -257,11 +317,12 @@ function formulaVars(definition, answers, extra) {
     else if (field.type === 'dimensions') { const d = dims(value); n = d.area; vars[field.key + '_w'] = d.w; vars[field.key + '_h'] = d.h; }
     else if (field.type === 'text') n = charCount(value, true);
     else if (MULTI_TYPES.includes(kindOf(field))) n = Array.isArray(value) ? value.length : 0;
+    else if (kindOf(field) === 'quantities') n = picks(field, value).reduce((a, [, c]) => a + c, 0);
     else if (CHOICE_TYPES.includes(kindOf(field))) n = toNumber(value);
     vars[field.key] = n;
-    const selected = Array.isArray(value) ? value : isEmpty(value) ? [] : [value];
+    const selected = picks(field, value).map(([v]) => String(v));
     for (const o of field.options || []) {
-      if (selected.map(String).includes(String(o.value))) Object.assign(vars, o.vars || {});
+      if (selected.includes(String(o.value))) Object.assign(vars, o.vars || {});
     }
   }
   return Object.assign(vars, extra);
@@ -272,6 +333,15 @@ function ruleAmount(rule, field, value, ctx, errors) {
   switch (rule.type) {
     case 'fixed': return { cents: cents(rule.amount), percent: 0 };
     case 'percent': return { cents: 0, percent: toNumber(rule.percent) };
+    case 'product': {
+      // The linked variant's live Shopify price, with an optional discount; the snapshot taken when
+      // the product was picked is used when live prices are not available.
+      const live = ctx.option?.linked_variant_id ? ctx.linked?.[ctx.option.linked_variant_id] : null;
+      let c = live && live.price_cents != null ? Math.round(toNumber(live.price_cents)) : Math.round(toNumber(rule.snapshot_cents));
+      if (rule.adjust === 'percent_off') c = roundHalfUp(c * (1 - toNumber(rule.value) / 100));
+      else if (rule.adjust === 'fixed_off') c -= cents(rule.value);
+      return { cents: Math.max(0, c), percent: 0 };
+    }
     case 'per_unit': {
       const units = rule.basis === 'area' ? dims(value).area : toNumber(value);
       return { cents: cents(toNumber(rule.amount) * units / (toNumber(rule.divisor) || 1)), percent: 0 };
@@ -322,7 +392,7 @@ function priceOf(definition, answers, state, base, quantity, ctx, errors) {
   let options = 0;
   let percent = 0;
   const components = [];
-  const priceCtx = { definition, answers, quantity, vars: {} };
+  const priceCtx = { definition, answers, quantity, linked: ctx.linked, vars: {} };
   priceCtx.vars = formulaVars(definition, answers, { base: base / 100, quantity, options: 0, subtotal: 0 });
 
   const priceField = (field, value, label, scope) => {
@@ -331,12 +401,13 @@ function priceOf(definition, answers, state, base, quantity, ctx, errors) {
       if (r.percent) { percent += r.percent; lines.push({ label: what, percent: r.percent }); }
     };
     if (field.price_rule) add(ruleAmount(field.price_rule, field, value, { ...priceCtx, answers: scope }, errors), label);
-    const selected = Array.isArray(value) ? value : isEmpty(value) ? [] : [value];
+    const counts = new Map(picks(field, value).map(([v, n]) => [String(v), n]));
     for (const o of field.options || []) {
-      if (!selected.map(String).includes(String(o.value))) continue;
-      const r = ruleAmount(o.price_rule, field, value, { ...priceCtx, answers: scope }, errors);
-      add(r, label + ' · ' + (o.label ?? o.value));
-      if (o.linked_variant_id) components.push({ variant_id: o.linked_variant_id, cents: r.cents, quantity: 1 });
+      const n = counts.get(String(o.value));
+      if (!n) continue;
+      const r = ruleAmount(o.price_rule, field, value, { ...priceCtx, answers: scope, option: o }, errors);
+      add({ cents: r.cents * n, percent: r.percent }, label + ' · ' + (o.label ?? o.value) + (n > 1 ? ' × ' + n : ''));
+      if (o.linked_variant_id) components.push({ variant_id: o.linked_variant_id, cents: r.cents, quantity: n });
     }
   };
 
@@ -358,7 +429,7 @@ function priceOf(definition, answers, state, base, quantity, ctx, errors) {
   }
 
   for (const rule of definition.price_rules || []) {
-    if (!matches(rule.when, answers, ctx)) continue;
+    if (!matches(rule.when, conditionAnswers(definition, answers), ctx)) continue;
     const r = ruleAmount(rule, null, null, priceCtx, errors);
     if (r.cents) { options += r.cents; lines.push({ label: rule.label || 'Price rule', cents: r.cents }); }
     if (r.percent) { percent += r.percent; lines.push({ label: rule.label || 'Price rule', percent: r.percent }); }
@@ -388,7 +459,7 @@ function priceOf(definition, answers, state, base, quantity, ctx, errors) {
 
 function layersOf(definition, answers, state) {
   return (definition.layers || [])
-    .filter((l) => matches(l.when, answers))
+    .filter((l) => matches(l.when, conditionAnswers(definition, answers)))
     .map((l) => {
       if (l.type === 'text') return { id: l.id, z: l.z || 0, type: 'text', text: String(answers[l.field] ?? ''), style: l.style || {} };
       const image = own(state.layers, l.id) ? state.layers[l.id] : l.field ? (l.images || {})[String(answers[l.field])] ?? l.image ?? null : l.image ?? null;
@@ -403,11 +474,12 @@ function layersOf(definition, answers, state) {
 /**
  * @param {object} definition configurator definition
  * @param {object} rawAnswers shopper answers keyed by field key (repeatable steps by step key)
- * @param {object} context { base_price_cents, quantity, variants: [{id, price_cents, available, options}], country }
+ * @param {object} context { base_price_cents, quantity, variants: [{id, price_cents, available, options}], country,
+ *   linked: {variantGid: {price_cents, available}} for options linked to other products }
  */
 export function evaluate(definition, rawAnswers = {}, context = {}) {
   const quantity = Math.max(1, Math.floor(toNumber(context.quantity ?? 1)) || 1);
-  const ctx = { quantity, country: context.country };
+  const ctx = { quantity, country: context.country, linked: context.linked || null };
   const raw = { ...(rawAnswers || {}) };
   let answers = { ...raw };
   let state = baseState(definition);
@@ -417,9 +489,9 @@ export function evaluate(definition, rawAnswers = {}, context = {}) {
     state = baseState(definition);
     for (const rule of definition.rules || []) {
       if (rule.enabled === false) continue;
-      if (matches(rule.conditions, answers, ctx)) for (const a of rule.actions || []) applyAction(state, a);
+      if (matches(rule.conditions, conditionAnswers(definition, answers), ctx)) for (const a of rule.actions || []) applyAction(state, a);
     }
-    availability = variantAvailability(definition, answers, context.variants);
+    availability = linkedAvailability(definition, context.linked, variantAvailability(definition, answers, context.variants));
     const next = clean(definition, raw, state, availability);
     if (same(next, answers)) { answers = next; break; }
     answers = next;
