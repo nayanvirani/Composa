@@ -128,7 +128,9 @@
 .cmp-file-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .cmp-file-drop span { font-weight: 600; }
 .cmp-file-drop small { color: var(--cmp-muted); }
-.cmp-file-done { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: var(--cmp-tint); border-radius: var(--cmp-radius); }
+.cmp-file-done img { width: 44px; height: 44px; object-fit: cover; border-radius: calc(var(--cmp-radius) - 4px); }
+.cmp-file-done span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-file-done { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; background: var(--cmp-tint); border-radius: var(--cmp-radius); }
 .cmp-repeat-item { border: 1px solid var(--cmp-line); border-radius: var(--cmp-radius); padding: 4px 16px 16px; margin: 0 0 12px; }
 .cmp-repeat-item legend { padding: 0 6px; font-weight: 600; }
 .cmp-link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; font-size: .9em; }

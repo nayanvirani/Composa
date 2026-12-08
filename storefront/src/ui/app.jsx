@@ -1,7 +1,7 @@
 import { Fragment, render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { evaluate, kindOf } from '@engine';
-import { Field } from './fields.jsx';
+import { Field, localFiles } from './fields.jsx';
 import { ERRORS, currencyInfo, engineVariants, formatMoney, numericId, proxy, tracker, translator } from './lib.js';
 
 /**
@@ -34,7 +34,9 @@ function Preview({ layers, fallback, picks, name }) {
       </div>
     );
   }
-  const main = fallback || (picks.length ? picks[picks.length - 1].image : null);
+  // The shopper's own uploaded image leads; then the product photo; then the latest chosen picture.
+  const upload = picks.find((p) => p.upload);
+  const main = upload ? upload.image : fallback || (picks.length ? picks[picks.length - 1].image : null);
   const thumbs = picks.filter((p) => p.image !== main).slice(-5);
   return (
     <div class="cmp-preview-wrap" aria-hidden="true">
@@ -69,7 +71,8 @@ function accentVars(hex) {
 }
 
 export function Configurator({ opts, onClose }) {
-  const { config, product, settings, locale } = opts;
+  const { config, product, locale } = opts;
+  const settings = opts.preview ? { ...(opts.settings || {}), preview: true } : opts.settings;
   const definition = config.definition || {};
   const display = config.display || {};
   const stepsCfg = display.steps || {};
@@ -144,6 +147,10 @@ export function Configurator({ opts, onClose }) {
     for (const f of s.fields || []) {
       if (result.fields[f.key]?.visible === false) continue;
       const v = result.answers[f.key];
+      if (f.type === 'file') {
+        if (v?.id && localFiles[v.id]) picks.push({ key: f.key, image: localFiles[v.id], label: v.name, upload: true });
+        continue;
+      }
       const vals = v == null ? [] : Array.isArray(v) ? v : typeof v === 'object' ? Object.keys(v) : [v];
       for (const x of vals) {
         const o = (f.options || []).find((y) => String(y.value) === String(x));

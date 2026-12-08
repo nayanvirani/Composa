@@ -2,6 +2,10 @@ import { useState } from 'preact/hooks';
 import { kindOf } from '@engine';
 import { proxy } from './lib.js';
 
+/** Shopper-side pictures of uploaded images (upload id → object URL), for the preview. Never sent anywhere. */
+export const localFiles = {};
+const isImage = (file) => /^image\/(png|jpe?g|webp|gif|svg\+xml)$/i.test(file.type || '');
+
 const CHOICE = ['image_tiles', 'swatch', 'buttons', 'dropdown', 'radio'];
 
 function layoutOf(field) {
@@ -130,10 +134,18 @@ function FileField({ field, value, onChange, t, settings, label }) {
     if (file.size > maxMb * 1048576) return setErr('Max ' + maxMb + ' MB');
     setBusy(true);
     try {
+      // The merchant app's preview has no store to upload to: keep the file in the browser.
+      if (settings?.preview) {
+        const id = 'preview_' + Date.now();
+        if (isImage(file)) localFiles[id] = URL.createObjectURL(file);
+        onChange({ id, name: file.name });
+        return;
+      }
       const sign = await proxy(settings, 'uploads', { name: file.name, mime: file.type || 'application/octet-stream', size: file.size, field: field.key });
       const put = await fetch(sign.url, { method: 'PUT', headers: { ...(sign.headers || {}), 'Content-Type': file.type || 'application/octet-stream' }, body: file });
       if (!put.ok) throw new Error('Upload failed');
       const done = await proxy(settings, 'uploads/' + sign.id + '/complete', {});
+      if (isImage(file)) localFiles[done.id] = URL.createObjectURL(file);
       onChange({ id: done.id, name: done.name });
     } catch (e) {
       setErr(e.message);
@@ -145,7 +157,7 @@ function FileField({ field, value, onChange, t, settings, label }) {
   return (
     <div class="cmp-file">
       {value?.name ? (
-        <div class="cmp-file-done"><span>✓ {value.name}</span><button type="button" onClick={() => onChange(undefined)}>{t('ui.remove')}</button></div>
+        <div class="cmp-file-done">{localFiles[value.id] ? <img src={localFiles[value.id]} alt="" /> : null}<span>✓ {value.name}</span><button type="button" class="cmp-link" onClick={() => onChange(undefined)}>{t('ui.remove')}</button></div>
       ) : (
         <label class="cmp-file-drop">
           <input type="file" accept={types.map((x) => '.' + x).join(',')} onChange={(e) => upload(e.currentTarget.files[0])} aria-label={label} />
